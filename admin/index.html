@@ -770,6 +770,39 @@ function friendly(e) {
 function must(res) { if (res.error) throw new Error(friendly(res.error)); return res.data; }
 
 /* 이미지 압축 (긴 변 maxPx, JPEG) — 저장공간·트래픽 절감 */
+/* ===== 첨부파일 보안 검사: 파일 이름이 아니라 실제 내용(앞부분 서명)으로 종류를 판별 =====
+   · HTML·스크립트 파일을 이름만 바꿔(.pdf/.jpg) 올리는 것을 차단
+   · PDF 안의 스크립트·자동 실행·숨은 파일 차단
+   · 저장할 때 Content-Type 을 판별한 종류로 고정 (서버 저장소도 허용 종류만 받도록 voy_patch_upload_guard.sql) */
+const SAFE_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'video/webm': 'webm' };
+async function sniffFile(file) {
+  const b = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+  const at = (sig, o = 0) => sig.every((v, i) => b[o + i] === v), asc = s => [...s].map(c => c.charCodeAt(0));
+  const head = String.fromCharCode(...b.slice(0, 1024)).toLowerCase();
+  if (at([0xFF, 0xD8, 0xFF])) return 'image/jpeg';
+  if (at([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) return 'image/png';
+  if (at(asc('GIF87a')) || at(asc('GIF89a'))) return 'image/gif';
+  if (at(asc('RIFF')) && at(asc('WEBP'), 8)) return 'image/webp';
+  if (at(asc('ftyp'), 4)) return 'video/mp4';
+  if (at([0x1A, 0x45, 0xDF, 0xA3])) return 'video/webm';
+  if (/<\s*(!doctype|html|head|body|script|iframe|svg|object|embed|meta|form|a\s)|javascript:/.test(head)) return 'text/html';   // HTML 흔적 (PDF로 위장한 것 포함)
+  if (head.indexOf('%pdf-') !== -1) return 'application/pdf';
+  return '';
+}
+async function pdfRisk(file) {   // PDF 안의 위험 요소 (이름의 #xx 인코딩도 풀어서 검사)
+  let s = ''; const buf = new Uint8Array(await file.arrayBuffer());
+  for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  s = s.replace(/#([0-9a-fA-F]{2})/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
+  const m = s.match(/\/(JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA|ImportData|SubmitForm)(?![A-Za-z])/);
+  return m ? m[1] : '';
+}
+async function checkUpload(file, allow) {   // allow: 허용할 MIME 목록 → 판별된 MIME 반환, 아니면 오류
+  const t = await sniffFile(file);
+  if (t === 'text/html') throw new Error('보안상 HTML·스크립트가 들어 있는 파일은 올릴 수 없어요');
+  if (!t || !allow.includes(t)) throw new Error('파일 내용이 올바른 형식이 아니에요 (이름만 바꾼 파일은 올릴 수 없어요)');
+  if (t === 'application/pdf') { const r = await pdfRisk(file); if (r) throw new Error('보안상 스크립트·자동 실행·숨은 파일이 들어 있는 PDF는 올릴 수 없어요 (\u2018인쇄 → PDF로 저장\u2019 후 다시 올려 주세요)'); }
+  return t;
+}
 function compressImage(file, maxPx, quality) {
   return new Promise((resolve, reject) => {
     if (!/^image\//.test(file.type)) return reject(new Error('이미지 파일만 첨부할 수 있어요'));
@@ -1310,14 +1343,14 @@ const API = {
   },
   async _put(file, kind) {
     if (kind === 'pdf') {
-      if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) throw new Error('PDF 파일만 첨부할 수 있어요');
+      if (!/\.pdf$/i.test(file.name)) throw new Error('PDF 파일만 첨부할 수 있어요');   // 실제 내용은 checkUpload 에서 다시 확인
       if (file.size > 20 * 1048576) throw new Error('PDF는 20MB 이하만 첨부할 수 있어요');
       if (LOCAL && file.size > 1.5 * 1048576) throw new Error('데모 모드에서는 PDF 1.5MB까지만 첨부됩니다 (Supabase 연결 시 20MB)');
     }
+    const mime = await checkUpload(file, kind === 'pdf' ? ['application/pdf'] : ['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
     if (LOCAL) return { url: await fileToDataURL(file), name: file.name, size: file.size };
-    const ext = (file.name.match(/\.(\w+)$/) || [, kind === 'pdf' ? 'pdf' : 'jpg'])[1].toLowerCase();
-    const path = `${this.uid}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    must(await sb.storage.from('voy-files').upload(path, file, { contentType: file.type || undefined, upsert: false }));
+    const path = `${this.uid}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${SAFE_EXT[mime]}`;   // 확장자·형식은 판별 결과로 고정
+    must(await sb.storage.from('voy-files').upload(path, file, { contentType: mime, upsert: false }));
     const { data } = sb.storage.from('voy-files').getPublicUrl(path);
     return { url: data.publicUrl, name: file.name, size: file.size, path };
   },
@@ -1755,14 +1788,14 @@ const API = {
     if (isImg && file.size > 10 * 1048576) throw new Error('이미지는 10MB 이하만 올릴 수 있어요');
     const isGif = /gif$/i.test(file.type) || /\.gif$/i.test(file.name);
     if (isImg && !isGif && file.size > 3 * 1048576) file = await compressImage(file, 2000, 0.9);
+    const mime = await checkUpload(file, isVid ? ['video/mp4', 'video/webm'] : ['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
     const media_type = isVid ? 'video' : 'image';
     if (LOCAL) {
       if (file.size > 3 * 1048576) throw new Error('데모 모드에서는 3MB까지만 올릴 수 있어요 (Supabase 연결 시 동영상 50MB)');
       return { media_url: await fileToDataURL(file), media_type, media_name: file.name, media_size: file.size, media_path: null };
     }
-    const ext = (file.name.match(/\.(\w+)$/) || [, isVid ? 'mp4' : 'jpg'])[1].toLowerCase();
-    const path = `popups/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    must(await sb.storage.from('voy-files').upload(path, file, { contentType: file.type || (isVid ? 'video/mp4' : 'image/jpeg'), upsert: false }));
+    const path = `popups/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${SAFE_EXT[mime]}`;
+    must(await sb.storage.from('voy-files').upload(path, file, { contentType: mime, upsert: false }));
     return { media_url: sb.storage.from('voy-files').getPublicUrl(path).data.publicUrl, media_type, media_name: file.name, media_size: file.size, media_path: path };
   },
   async adminSavePopup(p) {
@@ -2120,7 +2153,7 @@ function renderLogin(msg) {
   root.innerHTML = `<div class="login"><form class="box" id="lf"><div class="logo">${I('shield', 26)}</div><h1>관리자 콘솔</h1><p class="hint" style="margin-bottom:10px">Voice of YUHAN · 관리자 아이디로 로그인하세요</p>
     <label class="lbl">관리자 아이디</label><input id="lid" autocomplete="username" autocapitalize="off" placeholder="admin">
     <label class="lbl">비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
-    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261128.1648</p>
+    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261201.0829</p>
     <div class="err-msg" id="lerr">${esc(msg || '')}</div><button class="btn primary block" id="lbtn">로그인</button>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · 관리자 콘솔은 <b>admin / admin1234</b>만 들어올 수 있어요</p><p class="hint" style="text-align:center"><a href="#" id="lreset">로그인이 안 되면: 데모 데이터 초기화</a></p>` : ''}
     <p class="hint" style="text-align:center;margin-top:14px"><a href="${USER_PAGE_URL}">← 커뮤니티로 이동</a></p></form></div>`;
