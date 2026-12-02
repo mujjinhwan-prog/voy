@@ -37,12 +37,6 @@
   ],
   "prefer_related_applications": false,
   "orientation": "any",
-  "related_applications": [
-    {
-      "platform": "webapp",
-      "url": "https://mujjinhwan-prog.github.io/voy/manifest.webmanifest"
-    }
-  ],
   "share_target": {
     "action": "./?share=1",
     "method": "GET",
@@ -51,5 +45,11 @@
       "text": "text",
       "url": "url"
     }
-  }
+  },
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://voy.yuhan.co.kr/manifest.webmanifest"
+    }
+  ]
 }
