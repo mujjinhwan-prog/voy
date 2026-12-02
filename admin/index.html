@@ -238,7 +238,7 @@ td.txt span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:now
 .rv-c3{background:color-mix(in srgb,#7c3aed 30%,transparent);font-weight:900}.rv-c2{background:color-mix(in srgb,#7c3aed 18%,transparent);font-weight:800}.rv-c1{background:color-mix(in srgb,#7c3aed 9%,transparent)}
 .rv-tot td{border-top:2px solid var(--border)!important;background:var(--surface2)}
 .rv-v{color:#7c3aed}.rv-top1 td{background:var(--gold-soft,#fff7e0)}
-.lastm{min-width:120px;line-height:1.3}.lastr{min-width:150px;max-width:220px}.lastr .linkish{all:unset;cursor:pointer;color:var(--brand);text-decoration:underline;text-underline-offset:2px}.lastr .lr-b{font-size:11.5px;color:var(--muted)}.lastr .lr-t{display:block;color:var(--text)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lastm b{display:block;font-size:12.5px;white-space:nowrap}.lastm small{color:var(--muted);font-size:11px;white-space:nowrap}
+.lastm{min-width:120px;line-height:1.3}.lastm small{display:block;color:var(--muted);font-size:11.5px}.lastm .linkish{all:unset;cursor:pointer;color:var(--brand);text-decoration:underline;text-underline-offset:2px}.cnt-btn{all:unset;cursor:pointer;min-width:26px;padding:3px 8px;border-radius:8px;font-weight:700;color:var(--brand);text-decoration:underline;text-underline-offset:2px}.cnt-btn:hover{background:var(--surface2)}.mp-list{display:flex;flex-direction:column;gap:6px;max-height:62vh;overflow:auto}.mp-row{all:unset;cursor:pointer;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border);border-radius:10px}.mp-row:hover{background:var(--surface2)}.mp-no{flex:none;font-family:var(--mono,monospace);font-size:12px;font-weight:700;color:var(--muted);padding-top:2px}.mp-main{min-width:0;display:flex;flex-direction:column;gap:3px}.mp-main b{font-size:14px;word-break:break-all}.mp-main small{font-size:12px;color:var(--muted)}.lastr{min-width:150px;max-width:220px}.lastr .linkish{all:unset;cursor:pointer;color:var(--brand);text-decoration:underline;text-underline-offset:2px}.lastr .lr-b{font-size:11.5px;color:var(--muted)}.lastr .lr-t{display:block;color:var(--text)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lastm b{display:block;font-size:12.5px;white-space:nowrap}.lastm small{color:var(--muted);font-size:11px;white-space:nowrap}
 .ar-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}@media(max-width:1100px){.ar-grid{grid-template-columns:1fr}}
 .ar-form{display:flex;gap:12px;flex-wrap:wrap}.ar-form>div{flex:1;min-width:160px}
 .ar-imgs{display:flex;gap:8px;flex-wrap:wrap}.ar-th{position:relative;width:76px;height:76px}.ar-th img{width:100%;height:100%;object-fit:cover;border-radius:10px;border:1px solid var(--border)}
@@ -532,6 +532,7 @@ const ICONS = {
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   logout: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
   shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/>',
@@ -1063,8 +1064,8 @@ const API = {
     if (!hold && this._lastMenu && this._lastMenu.m === menu && now - this._lastMenu.t < 60e3) return;
     this._lastMenu = { m: menu, t: now }; const iso = new Date(now).toISOString();
     try {
-      if (LOCAL) { const u = Local.db.users.find(x => x.id === this.uid); if (u) { u.last_seen = iso; u.last_menu = menu; u.last_menu_at = iso; Local.save(); } }
-      else await sb.from('profiles').update({ last_seen: iso, last_menu: String(menu).slice(0, 40), last_menu_at: iso }).eq('id', this.uid);
+      if (LOCAL) { const u = Local.db.users.find(x => x.id === this.uid); if (u) { u.last_seen = iso; u.last_menu = menu; u.last_menu_at = iso; if (/^바로가기/.test(menu)) { u.last_ql = menu; u.last_ql_at = iso; } Local.save(); } }
+      else await sb.from('profiles').update({ last_seen: iso, last_menu: String(menu).slice(0, 40), last_menu_at: iso, ...(/^바로가기/.test(menu) ? { last_ql: String(menu).slice(0, 40), last_ql_at: iso } : {}) }).eq('id', this.uid);
     } catch (e) {}
   },
   /* 마지막 읽은 글 · 마지막으로 본 피드 종류 기록 (관리자 콘솔 회원 관리에 표시, 최고관리자만 열람) */
@@ -2153,7 +2154,7 @@ function renderLogin(msg) {
   root.innerHTML = `<div class="login"><form class="box" id="lf"><div class="logo">${I('shield', 26)}</div><h1>관리자 콘솔</h1><p class="hint" style="margin-bottom:10px">Voice of YUHAN · 관리자 아이디로 로그인하세요</p>
     <label class="lbl">관리자 아이디</label><input id="lid" autocomplete="username" autocapitalize="off" placeholder="admin">
     <label class="lbl">비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
-    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261201.0829</p>
+    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261202.2329</p>
     <div class="err-msg" id="lerr">${esc(msg || '')}</div><button class="btn primary block" id="lbtn">로그인</button>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · 관리자 콘솔은 <b>admin / admin1234</b>만 들어올 수 있어요</p><p class="hint" style="text-align:center"><a href="#" id="lreset">로그인이 안 되면: 데모 데이터 초기화</a></p>` : ''}
     <p class="hint" style="text-align:center;margin-top:14px"><a href="${USER_PAGE_URL}">← 커뮤니티로 이동</a></p></form></div>`;
@@ -2294,6 +2295,24 @@ function pagePosts(c) {
     ${bulkBar('posts')}${t.html}</div>`;
   inlineSearch(c); bindFilters('posts');
 }
+function fmtYMDHM(iso) {   // 26.11.02 22:55 (KST)
+  if (!iso) return ''; const d = new Date(new Date(iso).getTime() + KST_OFFSET), z = n => String(n).padStart(2, '0');
+  return `${String(d.getUTCFullYear()).slice(2)}.${z(d.getUTCMonth() + 1)}.${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`;
+}
+const qlMenuName = s => String(s || '').replace(/^바로가기\s*·\s*/, '');
+/* 회원이 쓴 글 · 댓글 목록 (최고관리자 전용 열에서 숫자를 누르면) */
+function memberPostsModal(u) {
+  const list = A.posts.filter(p => p.user_id === u.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  openModal(`<div class="modal-head"><h3>${esc(u.real_name || u.email)} · ${esc(u.nickname || '')} — 쓴 글 ${list.length}개</h3><button class="icon-x" data-close>${I('x')}</button></div>
+    <div class="modal-body"><div class="mp-list">${list.map(p => { const b = boardOf(p.board_id); return `<button class="mp-row" data-act="preview" data-id="${p.id}">
+      <span class="mp-no">${esc(postNo(p) || '#' + p.id)}</span><span class="mp-main"><b>${esc(p.title)}</b><small><span style="color:${b.color}">${esc(b.name)}</span> · ${fmtYMDHM(p.created_at)} · ♡ ${p.like_count} · 💬 ${p.comment_count}${p.is_hidden ? ' · 숨김' : ''}</small></span></button>`; }).join('') || '<p class="hint">쓴 글이 없습니다.</p>'}</div></div>`, { wide: true });
+}
+function memberCmtsModal(u) {
+  const list = A.comments.filter(c => c.user_id === u.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  openModal(`<div class="modal-head"><h3>${esc(u.real_name || u.email)} · ${esc(u.nickname || '')} — 쓴 댓글 ${list.length}개</h3><button class="icon-x" data-close>${I('x')}</button></div>
+    <div class="modal-body"><div class="mp-list">${list.map(c => { const p = A.posts.find(x => x.id === c.post_id); return `<button class="mp-row" data-act="preview" data-id="${c.post_id}">
+      <span class="mp-no">${esc(p ? (postNo(p) || '#' + p.id) : '#' + c.post_id)}</span><span class="mp-main"><b>${esc(String(c.body || '').slice(0, 80))}</b><small>글: ${esc(p ? p.title : '(삭제된 글)')} · ${fmtYMDHM(c.created_at)}</small></span></button>`; }).join('') || '<p class="hint">쓴 댓글이 없습니다.</p>'}</div></div>`, { wide: true });
+}
 function lastReadNo(u) {   // 회원의 마지막 읽은 글 → 글번호 (번호 없는 공지·관리자 글은 누적번호)
   const p = (A.posts || []).find(x => x.id === +u.last_read_post); return p && postNo(p) ? postNo(p) : `#${u.last_read_post}`;
 }
@@ -2365,12 +2384,12 @@ function pageMembers(c) {
     { k: 'status', l: '상태', v: p => p.status === 'blocked' ? '이용 제한' : p.must_change_pw ? '비밀번호 미변경' : '정상', r: p => p.status === 'blocked' ? '<span class="status-blocked">이용 제한</span>' : p.must_change_pw ? '<span class="pst wait" title="비밀번호 미변경">미변경</span>' : '<span class="pst on">정상</span>' },
     { k: 'created', l: '가입일', v: p => p.created_at, s: p => fmtDT(p.created_at), r: p => dtCell2(p.created_at) },
     { k: 'seen', l: '최근접속', v: p => p.last_seen, s: p => fmtDT(p.last_seen), r: p => dtCell2(p.last_seen) },
-    { k: 'posts', l: '게시글 🔒', sup: true, v: p => pc[p.id] || 0, cls: 'num', ns: true },
-    { k: 'cmts', l: '댓글 🔒', sup: true, v: p => cc[p.id] || 0, cls: 'num', ns: true },
+    { k: 'posts', l: '게시글 🔒', sup: true, v: p => pc[p.id] || 0, cls: 'num', ns: true, r: p => pc[p.id] ? `<button class="cnt-btn" data-act="mem-posts" data-id="${p.id}" title="이 회원이 쓴 글 보기">${pc[p.id]}</button>` : '0' },
+    { k: 'cmts', l: '댓글 🔒', sup: true, v: p => cc[p.id] || 0, cls: 'num', ns: true, r: p => cc[p.id] ? `<button class="cnt-btn" data-act="mem-cmts" data-id="${p.id}" title="이 회원이 쓴 댓글 보기">${cc[p.id]}</button>` : '0' },
     { k: 'likes', l: `${I('heart', 14)} 누른 좋아요<br><small style="font-weight:500">${f.likeMonth ? monthLabel(f.likeMonth, true) : '누적'}</small>`, v: p => likesOf(p.id, f.likeMonth), cls: 'num c-like', ns: true },
-    { k: 'lastm', l: '최근 사용', v: p => p.last_menu_at || '', s: p => p.last_menu ? `${p.last_menu} ${fmtDT(p.last_menu_at)}` : '', r: p => p.last_menu ? `<div class="lastm"><b>${esc(p.last_menu)}</b><small>${fmtDT(p.last_menu_at)} · ${timeAgo(p.last_menu_at)}</small></div>` : '<span class="dim">-</span>' },
-    { k: 'lastr', l: '마지막 읽은 글 🔒', sup: true, v: p => p.last_read_at || '', s: p => p.last_read_post ? `${lastReadNo(p)} ${p.last_read_board || ''} ${p.last_read_title || ''}` : '', r: p => p.last_read_post ? `<div class="lastm lastr"><button class="linkish" data-act="preview" data-id="${p.last_read_post}" title="글 열어보기"><b>${esc(lastReadNo(p))}</b></button> <span class="lr-b">${esc(p.last_read_board || '')}</span><small class="lr-t">${esc(p.last_read_title || '')}</small><small>${fmtDT(p.last_read_at)} · ${timeAgo(p.last_read_at)}</small></div>` : '<span class="dim">-</span>' },
-    { k: 'lastf', l: '마지막 피드 🔒', sup: true, v: p => p.last_feed_at || '', s: p => p.last_feed || '', r: p => p.last_feed ? `<div class="lastm"><b>${esc(p.last_feed)}</b><small>${fmtDT(p.last_feed_at)} · ${timeAgo(p.last_feed_at)}</small></div>` : '<span class="dim">-</span>' },
+    { k: 'lastm', l: '최근 접속 메뉴', v: p => p.last_ql_at || '', s: p => p.last_ql ? `${qlMenuName(p.last_ql)} ${fmtYMDHM(p.last_ql_at)}` : '', r: p => p.last_ql ? `<div class="lastm"><b>${esc(qlMenuName(p.last_ql))}</b><small>${fmtYMDHM(p.last_ql_at)}</small></div>` : '<span class="dim">-</span>' },
+    { k: 'lastr', l: '마지막 읽은 글 🔒', sup: true, v: p => p.last_read_at || '', s: p => p.last_read_post ? `${lastReadNo(p)} ${p.last_read_title || ''}` : '', r: p => p.last_read_post ? `<div class="lastm"><button class="linkish" data-act="preview" data-id="${p.last_read_post}" title="${esc(p.last_read_title || '글 열어보기')}"><b>${esc(lastReadNo(p))}</b></button><small>${fmtYMDHM(p.last_read_at)}</small></div>` : '<span class="dim">-</span>' },
+    { k: 'lastf', l: '마지막 피드 🔒', sup: true, v: p => p.last_feed_at || '', s: p => p.last_feed || '', r: p => p.last_feed ? `<div class="lastm"><b>${esc(p.last_feed)}</b><small>${fmtYMDHM(p.last_feed_at)}</small></div>` : '<span class="dim">-</span>' },
     { k: 'act', l: '관리', nosort: true, ns: true, v: () => '', r: p => `<div class="acts"><button class="ib" data-act="edit-member" data-id="${p.id}" title="회원 수정">${I('edit', 16)}</button></div>` }
   ]), { empty: '회원이 없습니다. [엑셀 일괄 등록]으로 회원 명단을 올려주세요.' });
   const nPw = users.filter(p => p.must_change_pw).length, nNew = users.filter(p => monthKeyOf(p.created_at) === mk).length;
@@ -3583,10 +3602,12 @@ document.addEventListener('click', async e => {
       const det = u => D.map(([f]) => (u || {})[f] || '');
       if (k === 'posts') csv(`게시글_${A.f.posts.month || '전체'}.csv`, [['누적번호', '글번호', '게시판', '닉네임', ...D.map(x => x[1]), '제목', '좋아요', '댓글', '점수', '작성일시'], ...list.map(p => [p.id, postNo(p), boardOf(p.board_id).name, p.author_nickname, ...det(P[p.user_id]), p.title, p.like_count, p.comment_count, scoreOf(p, w), fmtDT(p.created_at)])]);
       if (k === 'comments') csv(`댓글_${A.f.comments.month || '전체'}.csv`, [['누적번호', '닉네임', ...D.map(x => x[1]), '댓글', '원문 글번호', '작성일시'], ...list.map(x => [x.id, x.author_nickname, ...det(P[x.user_id]), x.body, x.post_id, fmtDT(x.created_at)])]);
-      if (k === 'members') csv('회원목록.csv', [['이메일', ...D.map(x => x[1]), '닉네임', '상태', '비밀번호 미변경', '가입일', '최근접속', '게시글', '댓글', `누른 좋아요(${A.f.members.likeMonth ? monthLabel(A.f.members.likeMonth) : '누적'})`, '최근 사용 메뉴', '최근 사용 일시', ...(SUP() ? ['마지막 읽은 글번호', '마지막 읽은 글 카테고리', '마지막 읽은 글 제목', '마지막 읽은 일시', '마지막 피드', '마지막 피드 일시'] : [])], ...list.map(p => [p.email, ...det(p), p.nickname, p.status, p.must_change_pw ? 'Y' : '', fmtDT(p.created_at), fmtDT(p.last_seen), pc[p.id] || 0, cc[p.id] || 0, likesOf(p.id, A.f.members.likeMonth), p.last_menu || '', p.last_menu_at ? fmtDT(p.last_menu_at) : '', ...(SUP() ? [p.last_read_post ? lastReadNo(p) : '', p.last_read_board || '', p.last_read_title || '', p.last_read_at ? fmtDT(p.last_read_at) : '', p.last_feed || '', p.last_feed_at ? fmtDT(p.last_feed_at) : ''] : [])])]);
+      if (k === 'members') csv('회원목록.csv', [['이메일', ...D.map(x => x[1]), '닉네임', '상태', '비밀번호 미변경', '가입일', '최근접속', '게시글', '댓글', `누른 좋아요(${A.f.members.likeMonth ? monthLabel(A.f.members.likeMonth) : '누적'})`, '최근 사용 메뉴', '최근 사용 일시', '최근 접속 메뉴(바로가기)', '바로가기 접속 일시', ...(SUP() ? ['마지막 읽은 글번호', '마지막 읽은 글 카테고리', '마지막 읽은 글 제목', '마지막 읽은 일시', '마지막 피드', '마지막 피드 일시'] : [])], ...list.map(p => [p.email, ...det(p), p.nickname, p.status, p.must_change_pw ? 'Y' : '', fmtDT(p.created_at), fmtDT(p.last_seen), pc[p.id] || 0, cc[p.id] || 0, likesOf(p.id, A.f.members.likeMonth), p.last_menu || '', p.last_menu_at ? fmtDT(p.last_menu_at) : '', qlMenuName(p.last_ql), p.last_ql_at ? fmtDT(p.last_ql_at) : '', ...(SUP() ? [p.last_read_post ? lastReadNo(p) : '', p.last_read_board || '', p.last_read_title || '', p.last_read_at ? fmtDT(p.last_read_at) : '', p.last_feed || '', p.last_feed_at ? fmtDT(p.last_feed_at) : ''] : [])])]);
       if (k === 'admins') csv('관리자계정.csv', [['아이디', ...D.map(x => x[1]), '역할', '메뉴권한', '가입일', '최근접속'], ...list.map(p => [p.login_id, ...det(p), p.role, (p.perms || []).join('/'), fmtDT(p.created_at), fmtDT(p.last_seen)])]);
       if (k === 'rank') csv(`순위_${A.f.rank.month || '전체'}.csv`, [['순위', '닉네임', ...D.map(x => x[1]), '게시글', '받은 좋아요', '댓글', '점수'], ...list.map(o => [o.rank, o.nick, ...det(o.u), o.posts, o.likes, o.comments, o.score])]);
       break; }
+    case 'mem-posts': { const u = A.profiles.find(x => x.id === id); if (u) memberPostsModal(u); break; }
+    case 'mem-cmts': { const u = A.profiles.find(x => x.id === id); if (u) memberCmtsModal(u); break; }
     case 'edit-member': { const p = A.profiles.find(x => x.id === id); if (p) memberModal(p); break; }
     case 'save-w': {
       const v = { like: +document.getElementById('wl').value || 0, comment: +document.getElementById('wc').value || 0 };
