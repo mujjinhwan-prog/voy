@@ -1930,7 +1930,7 @@ const QL = {
      ① 관리자가 [업데이트 알림]을 누른 뒤 아직 안 열어봤으면 표시
      ② 페이지 '내용'이 마지막으로 열어본 때와 달라졌으면 표시 — 파일 크기·ETag로 비교
         (GitHub Pages는 아무 파일만 올려도 모든 파일의 수정시각이 바뀌어서, 수정시각만 보면 안 바뀐 메뉴도 빨간 점이 떴음)
-     ③ 한 번도 안 열어본 메뉴는 최근 3일 안에 바뀐 것만 표시 / VOY Research는 아직 안 한 설문이 있을 때 */
+     ③ 한 번도 안 열어본 메뉴는 표시하지 않음(그때부터 내용 변화만 감지) / VOY Research는 아직 안 한 설문이 있을 때 */
   seen() { try { return JSON.parse(localStorage.getItem('voy_ql_seen') || '{}'); } catch (e) { return {}; } },
   markSeen(id) { const s = this.seen(), a = this.auto[id]; s[id] = { t: Date.now(), fp: a && a.fp || '' }; try { localStorage.setItem('voy_ql_seen', JSON.stringify(s)); } catch (e) {} },
   isNew(l) {
@@ -1944,7 +1944,9 @@ const QL = {
       if (sfp) return a.fp !== sfp;
       this.markSeenFp(l.id, a.fp); return false;                          //   (예전 방식으로 기록된 경우: 지금 내용을 기준으로 맞춤)
     }
-    return a.lm && Date.now() - a.lm < 3 * 86400e3;                        // ③ 처음 보는 메뉴
+    this.markSeenFp(l.id, a.fp); return false;                            // ③ 처음 보는 메뉴: 지금 내용을 기준으로 기억만 하고 표시 안 함
+                                                                          //   (GitHub Pages는 파일 하나만 올려도 모든 파일 수정시각이 바뀌어, '최근 3일 수정' 기준이면
+                                                                          //    주소를 옮기거나 새 기기에서 열 때 안 열어본 메뉴마다 빨간 점이 떴음)
   },
   markSeenFp(id, fp) { const s = this.seen(), v = s[id]; s[id] = { t: typeof v === 'number' ? v : v && v.t || Date.now(), fp }; try { localStorage.setItem('voy_ql_seen', JSON.stringify(s)); } catch (e) {} },
   /* 대상 사이트의 Last-Modified 자동 확인 (10분 캐시) */
@@ -2156,7 +2158,7 @@ function renderLogin(msg) {
   root.innerHTML = `<div class="login"><form class="box" id="lf"><div class="logo">${I('shield', 26)}</div><h1>관리자 콘솔</h1><p class="hint" style="margin-bottom:10px">Voice of YUHAN · 관리자 아이디로 로그인하세요</p>
     <label class="lbl">관리자 아이디</label><input id="lid" autocomplete="username" autocapitalize="off" placeholder="admin">
     <label class="lbl">비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
-    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261203.0027</p>
+    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261203.0808</p>
     <div class="err-msg" id="lerr">${esc(msg || '')}</div><button class="btn primary block" id="lbtn">로그인</button>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · 관리자 콘솔은 <b>admin / admin1234</b>만 들어올 수 있어요</p><p class="hint" style="text-align:center"><a href="#" id="lreset">로그인이 안 되면: 데모 데이터 초기화</a></p>` : ''}
     <p class="hint" style="text-align:center;margin-top:14px"><a href="${USER_PAGE_URL}">← 커뮤니티로 이동</a></p></form></div>`;
