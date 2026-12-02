@@ -751,9 +751,11 @@ const MEMBER_FIELDS = MEMBER_LITE ? MEMBER_FIELDS_ALL.slice(0, 1) : MEMBER_FIELD
 
 const NICK_ADJ = ['사랑스러운','유쾌한','든든한','활기찬','밝은','용감한','씩씩한','다정한','상냥한','명랑한','슬기로운','부지런한','느긋한','당당한','반짝이는','포근한','따뜻한','재빠른','신중한','엉뚱한','귀여운','멋진','행복한','즐거운','싱그러운','튼튼한','꼼꼼한','차분한','유능한','열정적인','수줍은','친절한','성실한','현명한','빛나는','상큼한','듬직한','늠름한','다정다감한','호탕한'];
 const NICK_ANI = ['강아지','고양이','고래','물범','매','하늘소','판다','수달','펭귄','다람쥐','토끼','여우','코알라','부엉이','돌고래','사자','호랑이','기린','햄스터','알파카','너구리','사슴','오리','거북이','미어캣','치타','라쿤','곰','참새','두더지','고슴도치','캥거루','플라밍고','올빼미','앵무새','해달','얼룩말','하마','황새'];
+const NICK_MAX = 8;   // 닉네임 최대 글자수 (글목록에서 글번호와 한 줄에 표시)
 function genNickname() {
   const r = a => a[Math.floor(Math.random() * a.length)];
-  return r(NICK_ADJ) + r(NICK_ANI) + (10 + Math.floor(Math.random() * 90));
+  for (let i = 0; i < 50; i++) { const n = r(NICK_ADJ) + r(NICK_ANI) + (10 + Math.floor(Math.random() * 90)); if (n.length <= NICK_MAX) return n; }   // 글번호와 한 줄에 들어가도록 8자 이내
+  return '익명' + (100000 + Math.floor(Math.random() * 900000));
 }
 
 function friendly(e) {
@@ -1089,7 +1091,7 @@ const API = {
   },
   async changeNickname(nick, targetId) {
     nick = String(nick || '').trim();
-    if (nick.length < 2 || nick.length > 12) throw new Error('닉네임은 2~12자로 입력해주세요.');
+    if (nick.length < 2 || nick.length > NICK_MAX) throw new Error(`닉네임은 2~${NICK_MAX}자로 입력해주세요.`);
     const id = targetId || this.uid;
     if (LOCAL) {
       const db = Local.db, u = db.users.find(x => x.id === id), mk = curMonth();
@@ -2154,7 +2156,7 @@ function renderLogin(msg) {
   root.innerHTML = `<div class="login"><form class="box" id="lf"><div class="logo">${I('shield', 26)}</div><h1>관리자 콘솔</h1><p class="hint" style="margin-bottom:10px">Voice of YUHAN · 관리자 아이디로 로그인하세요</p>
     <label class="lbl">관리자 아이디</label><input id="lid" autocomplete="username" autocapitalize="off" placeholder="admin">
     <label class="lbl">비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
-    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261202.2329</p>
+    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261203.0010</p>
     <div class="err-msg" id="lerr">${esc(msg || '')}</div><button class="btn primary block" id="lbtn">로그인</button>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · 관리자 콘솔은 <b>admin / admin1234</b>만 들어올 수 있어요</p><p class="hint" style="text-align:center"><a href="#" id="lreset">로그인이 안 되면: 데모 데이터 초기화</a></p>` : ''}
     <p class="hint" style="text-align:center;margin-top:14px"><a href="${USER_PAGE_URL}">← 커뮤니티로 이동</a></p></form></div>`;
@@ -2417,7 +2419,7 @@ function memberModal(p) {
     <div class="modal-body"><div class="form-grid">
       <div class="full"><label class="lbl">이메일 (로그인 아이디 · 변경 불가)</label><input value="${esc(p.email || '')}" disabled></div>
       ${detailFormHTML(p, 'md')}
-      <div><label class="lbl">닉네임 (관리자는 월 제한 없이 변경)</label><div style="display:flex;gap:8px"><input id="mn" value="${esc(p.nickname)}" maxlength="12"><button class="btn" id="mnr" type="button" title="랜덤">${I('refresh', 16)}</button></div></div>
+      <div><label class="lbl">닉네임 (관리자는 월 제한 없이 변경)</label><div style="display:flex;gap:8px"><input id="mn" value="${esc(p.nickname)}" maxlength="${NICK_MAX}"><button class="btn" id="mnr" type="button" title="랜덤">${I('refresh', 16)}</button></div></div>
       <div><label class="lbl">상태</label><select id="mst"><option value="active" ${p.status === 'active' ? 'selected' : ''}>정상</option><option value="blocked" ${p.status === 'blocked' ? 'selected' : ''}>이용 제한 (글·댓글 금지)</option></select></div>
       <div class="full"><label class="lbl">가입일 · 최근접속</label><div class="hint" style="margin:0">${fmtDT(p.created_at)} 가입 · 최근접속 ${p.last_seen ? fmtDT(p.last_seen) + ' (' + timeAgo(p.last_seen) + ')' : '없음'} · 이번 달 닉네임 ${p.nickname_month === curMonth() ? '변경함 · <a href="#" id="mnreset">변경 기회 다시 주기</a>' : '미변경'}</div></div>
       <div class="full"><label class="lbl">비밀번호 초기화</label><div style="display:flex;gap:8px"><input id="mpw" placeholder="${MEMBER_LITE && !p.emp_no ? '새 초기 비밀번호 입력' : `비워두면 사번(${esc(p.emp_no || '-')})으로 초기화`}"><button class="btn" id="mpwb" type="button">초기화</button></div><p class="hint">초기화하면 다음 로그인 때 비밀번호를 다시 바꾸도록 안내됩니다.</p></div>
@@ -2496,8 +2498,8 @@ async function xlsTemplate() {
     const X = await loadXLSX(), wb = X.utils.book_new();
     const ws = X.utils.aoa_to_sheet([XLS_HEAD]); ws['!cols'] = XLS_HEAD.map((h, i) => ({ wch: i === 0 ? 28 : 13 }));
     X.utils.book_append_sheet(wb, ws, '회원명단');
-    const g = MEMBER_LITE ? X.utils.aoa_to_sheet([['작성 방법'], ['1. [회원명단] 시트 2행부터 한 줄에 한 명씩 입력합니다.'], ['2. 이메일(@yuhan.co.kr)·성명·초기비밀번호는 필수입니다. (첫 로그인 시 본인이 비밀번호 변경)'], ['3. 닉네임(선택): 2~12자, 다른 회원과 겹치면 자동 생성됩니다. 비우면 자동 생성.'], ['4. 조직: ETC 또는 OTC (비우면 ETC). 그 회원은 자기 조직 커뮤니티만 볼 수 있어요.'], ['5. 이미 등록된 이메일은 성명·닉네임·조직만 수정됩니다.'], [], ['예시'], XLS_HEAD, ['hong.gildong@yuhan.co.kr', '홍길동', '든든한수달27', 'ETC', '초기비번입력']])
-      : X.utils.aoa_to_sheet([['작성 방법'], ['1. [회원명단] 시트 2행부터 한 줄에 한 명씩 입력합니다.'], ['2. 이메일(@yuhan.co.kr)과 성명은 필수, 사번은 초기 비밀번호로 쓰이므로 꼭 입력하세요.'], ['3. 초기비밀번호를 비워두면 사번이 초기 비밀번호가 됩니다. (첫 로그인 시 본인이 변경)'], ['3-1. 닉네임(선택): 다른 곳에서 쓰던 닉네임을 넣으면 그대로 이어서 씁니다. 2~12자, 다른 회원과 겹치면 자동 생성됩니다. 비우면 자동 생성.'], ['3-2. 조직: ETC 또는 OTC (비우면 ETC). 그 회원은 자기 조직 커뮤니티만 볼 수 있어요. 통합 회원·e_admin·o_admin은 관리자 콘솔에서 지정합니다.'], ['4. 이미 등록된 이메일은 세부정보만 수정됩니다. (조직 칸을 채우면 조직도 바뀝니다)'], ['5. 구분·조직지점·근무지점·영업소·직위·직책은 설문 대상 지정과 운영 통계에 쓰이며, 게시판에서는 최고관리자(admin)에게만 보입니다.'], [], ['예시'], XLS_HEAD, ['hong.gildong@yuhan.co.kr', '홍길동', '20150101', '든든한수달27', 'ETC', '영업', 'Clinic3부', '강남지점', '서초영업소', '과장', '팀원', '']]);
+    const g = MEMBER_LITE ? X.utils.aoa_to_sheet([['작성 방법'], ['1. [회원명단] 시트 2행부터 한 줄에 한 명씩 입력합니다.'], ['2. 이메일(@yuhan.co.kr)·성명·초기비밀번호는 필수입니다. (첫 로그인 시 본인이 비밀번호 변경)'], ['3. 닉네임(선택): 2~8자, 다른 회원과 겹치면 자동 생성됩니다. 비우면 자동 생성.'], ['4. 조직: ETC 또는 OTC (비우면 ETC). 그 회원은 자기 조직 커뮤니티만 볼 수 있어요.'], ['5. 이미 등록된 이메일은 성명·닉네임·조직만 수정됩니다.'], [], ['예시'], XLS_HEAD, ['hong.gildong@yuhan.co.kr', '홍길동', '든든한수달27', 'ETC', '초기비번입력']])
+      : X.utils.aoa_to_sheet([['작성 방법'], ['1. [회원명단] 시트 2행부터 한 줄에 한 명씩 입력합니다.'], ['2. 이메일(@yuhan.co.kr)과 성명은 필수, 사번은 초기 비밀번호로 쓰이므로 꼭 입력하세요.'], ['3. 초기비밀번호를 비워두면 사번이 초기 비밀번호가 됩니다. (첫 로그인 시 본인이 변경)'], ['3-1. 닉네임(선택): 다른 곳에서 쓰던 닉네임을 넣으면 그대로 이어서 씁니다. 2~8자, 다른 회원과 겹치면 자동 생성됩니다. 비우면 자동 생성.'], ['3-2. 조직: ETC 또는 OTC (비우면 ETC). 그 회원은 자기 조직 커뮤니티만 볼 수 있어요. 통합 회원·e_admin·o_admin은 관리자 콘솔에서 지정합니다.'], ['4. 이미 등록된 이메일은 세부정보만 수정됩니다. (조직 칸을 채우면 조직도 바뀝니다)'], ['5. 구분·조직지점·근무지점·영업소·직위·직책은 설문 대상 지정과 운영 통계에 쓰이며, 게시판에서는 최고관리자(admin)에게만 보입니다.'], [], ['예시'], XLS_HEAD, ['hong.gildong@yuhan.co.kr', '홍길동', '20150101', '든든한수달27', 'ETC', '영업', 'Clinic3부', '강남지점', '서초영업소', '과장', '팀원', '']]);
     g['!cols'] = [{ wch: 28 }, ...XLS_HEAD.slice(1).map(() => ({ wch: 13 }))];
     X.utils.book_append_sheet(wb, g, '작성방법');
     X.writeFile(wb, 'VOY_회원명단_양식.xlsx');
@@ -2519,9 +2521,9 @@ async function xlsImport(file) {
   const existing = new Set(A.profiles.map(p => p.email)), seen = new Set(), nickOwner = {}, seenNick = {};
   A.profiles.forEach(p => { if (p.nickname) nickOwner[p.nickname] = p.email; });
   const chk = rows.map(r => { let msg = '', kind = existing.has(r.email) ? '수정' : '신규';
-    if (r.nickname) {   // 닉네임: 2~12자, 다른 회원·파일 안 중복이면 경고 (등록은 되고 닉네임만 자동 생성/기존 유지)
+    if (r.nickname) {   // 닉네임: 2~8자, 다른 회원·파일 안 중복이면 경고 (등록은 되고 닉네임만 자동 생성/기존 유지)
       const n = r.nickname, owner = nickOwner[n];
-      if (n.length < 2 || n.length > 12) msg = '닉네임 2~12자 아님 → ' + (kind === '신규' ? '자동 생성' : '기존 유지');
+      if (n.length < 2 || n.length > NICK_MAX) msg = `닉네임 2~${NICK_MAX}자 아님 → ` + (kind === '신규' ? '자동 생성' : '기존 유지');
       else if (owner && owner !== r.email) msg = '닉네임 이미 사용 중 → ' + (kind === '신규' ? '자동 생성' : '기존 유지');
       else if (seenNick[n] && seenNick[n] !== r.email) msg = '닉네임 파일 안에서 중복 → 뒤쪽은 ' + (kind === '신규' ? '자동 생성' : '기존 유지');
       else seenNick[n] = r.email;
@@ -2623,7 +2625,7 @@ function adminModal(p) {
       ${isNew ? `<div><label class="lbl">관리자 아이디</label><input id="ad_id" placeholder="영문 소문자·숫자 3~20자" autocapitalize="off"></div><div><label class="lbl">비밀번호 (6자 이상)</label><input id="ad_pw" type="text" placeholder="초기 비밀번호"></div>`
         : `<div><label class="lbl">아이디</label><input value="${esc(p.login_id)}" disabled></div><div><label class="lbl">${self ? '내 비밀번호 변경' : '비밀번호 재설정'}</label><div style="display:flex;gap:8px"><input id="ad_pw" type="text" placeholder="새 비밀번호 (6자 이상)"><button class="btn" id="ad_pwb" type="button">변경</button></div></div>`}
       ${detailFormHTML(p, 'ad')}
-      <div><label class="lbl">공지 작성 닉네임</label><input id="ad_nick" value="${esc(p ? p.nickname : '')}" maxlength="12" placeholder="비우면 자동 생성 (예: 영업기획팀2)"></div>
+      <div><label class="lbl">공지 작성 닉네임</label><input id="ad_nick" value="${esc(p ? p.nickname : '')}" maxlength="${NICK_MAX}" placeholder="비우면 자동 생성 (예: 영업기획팀2)"></div>
       ${sup ? '' : `<div><label class="lbl">상태</label><select id="ad_st"><option value="active" ${!p || p.status === 'active' ? 'selected' : ''}>정상</option><option value="blocked" ${p && p.status === 'blocked' ? 'selected' : ''}>정지 (로그인은 되나 작성 불가)</option></select></div>`}
       <div class="full"><label class="lbl">메뉴 권한</label>${sup ? '<p class="hint" style="margin:0">최고관리자는 모든 권한을 가집니다 (변경 불가).</p>' : `<div class="perm-grid">${PERMS.map(([k, l]) => `<label><input type="checkbox" class="ck ad_perm" value="${k}" ${!p ? (['posts', 'comments'].includes(k) ? 'checked' : '') : ((p.perms || []).includes(k) ? 'checked' : '')}> ${l}</label>`).join('')}</div><p class="hint">회원 권한: 회원 조회·수정·엑셀 등록·비밀번호 초기화 / 설정 권한: 게시판·바로가기·점수 기준 변경</p>`}</div>
       ${p ? `<div class="full"><label class="lbl">가입일 · 최근접속</label><div class="hint" style="margin:0">${fmtDT(p.created_at)} 가입 · 최근접속 ${p.last_seen ? fmtDT(p.last_seen) + ' (' + timeAgo(p.last_seen) + ')' : '없음'}</div></div>` : ''}

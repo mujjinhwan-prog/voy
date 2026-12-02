@@ -353,7 +353,7 @@ body{min-height:100vh}
 .meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px}
 .no{background:var(--surface2);border:1px solid var(--border);color:var(--text2);border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .winner .no{background:var(--gold-soft);color:var(--gold);border-color:color-mix(in srgb,var(--gold) 40%,transparent)}
-.nick{font-weight:800;font-size:15px}
+.nick{font-weight:800;font-size:15px}.card .meta{flex-wrap:nowrap;min-width:0}.card .meta>*{flex:none}.card .meta .nick{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}   /* 글번호·닉네임 한 줄 (긴 기존 닉네임은 … 처리) */
 .dept{color:var(--muted)}
 /* 소속·지역: admin 화면에서만, 닉네임 옆 작은 글씨 */
 .dept-sa{display:inline-flex;align-items:center;margin-left:6px;font-size:11.5px;font-weight:600;line-height:1;color:var(--point);white-space:nowrap;letter-spacing:-.01em;opacity:.95}
@@ -965,9 +965,11 @@ const MEMBER_FIELDS = MEMBER_LITE ? MEMBER_FIELDS_ALL.slice(0, 1) : MEMBER_FIELD
 
 const NICK_ADJ = ['사랑스러운','유쾌한','든든한','활기찬','밝은','용감한','씩씩한','다정한','상냥한','명랑한','슬기로운','부지런한','느긋한','당당한','반짝이는','포근한','따뜻한','재빠른','신중한','엉뚱한','귀여운','멋진','행복한','즐거운','싱그러운','튼튼한','꼼꼼한','차분한','유능한','열정적인','수줍은','친절한','성실한','현명한','빛나는','상큼한','듬직한','늠름한','다정다감한','호탕한'];
 const NICK_ANI = ['강아지','고양이','고래','물범','매','하늘소','판다','수달','펭귄','다람쥐','토끼','여우','코알라','부엉이','돌고래','사자','호랑이','기린','햄스터','알파카','너구리','사슴','오리','거북이','미어캣','치타','라쿤','곰','참새','두더지','고슴도치','캥거루','플라밍고','올빼미','앵무새','해달','얼룩말','하마','황새'];
+const NICK_MAX = 8;   // 닉네임 최대 글자수 (글목록에서 글번호와 한 줄에 표시)
 function genNickname() {
   const r = a => a[Math.floor(Math.random() * a.length)];
-  return r(NICK_ADJ) + r(NICK_ANI) + (10 + Math.floor(Math.random() * 90));
+  for (let i = 0; i < 50; i++) { const n = r(NICK_ADJ) + r(NICK_ANI) + (10 + Math.floor(Math.random() * 90)); if (n.length <= NICK_MAX) return n; }   // 글번호와 한 줄에 들어가도록 8자 이내
+  return '익명' + (100000 + Math.floor(Math.random() * 900000));
 }
 
 function friendly(e) {
@@ -1303,7 +1305,7 @@ const API = {
   },
   async changeNickname(nick, targetId) {
     nick = String(nick || '').trim();
-    if (nick.length < 2 || nick.length > 12) throw new Error('닉네임은 2~12자로 입력해주세요.');
+    if (nick.length < 2 || nick.length > NICK_MAX) throw new Error(`닉네임은 2~${NICK_MAX}자로 입력해주세요.`);
     const id = targetId || this.uid;
     if (LOCAL) {
       const db = Local.db, u = db.users.find(x => x.id === id), mk = curMonth();
@@ -3438,7 +3440,7 @@ function nickModal() {
     <div class="modal-body"><p class="hint" style="margin:0">현재: <b style="color:var(--text)">${esc(me.nickname)}</b><br>${isAdminRole(me.role) ? '관리자는 제한 없이 변경할 수 있어요.' : '이번 달 <b>1회</b>만 변경할 수 있어요. 매월 1일 초기화됩니다.'}</p>
       <label class="lbl">추천 닉네임</label><div class="nick-opts" id="nopts"></div>
       <button class="btn sm" id="nre">${I('refresh', 14)} 다른 추천 보기</button>
-      <label class="lbl">직접 입력 (2~12자)</label><input id="ncustom" maxlength="12" placeholder="예) 사랑스러운강아지56">
+      <label class="lbl">직접 입력 (2~${NICK_MAX}자)</label><input id="ncustom" maxlength="${NICK_MAX}" placeholder="예) 든든한수달27">
       <div class="err-msg" id="nerr"></div></div>
     <div class="modal-foot"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="nok">변경하기</button></div>`, {
     onMount(m, close) {
@@ -3727,7 +3729,7 @@ async function pwRender() {
     if (ok === true) h += `<div class="pw-done">✅ 모든 점검 완료 — 새 글이 올라오면 이 기기로 알림이 와요.<br><small>· 알림을 받을 다른 기기(PC·휴대폰)에서도 각각 한 번씩 켜 주세요.<br>· <b>내가 쓴 글은 나에게 알림이 오지 않아요</b> (다른 사람 글만).<br>· VOY™ 화면을 보고 있는 동안에는 알림 대신 피드에 바로 보여요.</small></div>`;
   } else h += step(6, null, '서버 → 기기 실제 알림 테스트', '');
   h += `<details class="pw-more"><summary>기기·브라우저별 자세한 설정 방법</summary><p class="hint">${esc(pushEnvName())} 기준으로 열려요.</p><button type="button" class="btn sm" data-act="push-help">설정 방법 열기</button></details>
-    <p class="hint pw-diag">점검: ${esc(pushEnvName())} · 권한 ${st.perm === 'granted' ? '허용' : st.perm === 'denied' ? '차단' : st.perm === 'x' ? '미지원' : '미설정'} · 서비스워커 ${st.reg ? '정상' : '없음'} · 연결 ${st.sub ? '있음' : '없음'} · 기록 ${st.flag ? '켜짐' : '없음'}${PW.serverInfo ? ` · 서버등록 ${PW.serverInfo.subs}대` : ''} · v261202.2329</p>`;
+    <p class="hint pw-diag">점검: ${esc(pushEnvName())} · 권한 ${st.perm === 'granted' ? '허용' : st.perm === 'denied' ? '차단' : st.perm === 'x' ? '미지원' : '미설정'} · 서비스워커 ${st.reg ? '정상' : '없음'} · 연결 ${st.sub ? '있음' : '없음'} · 기록 ${st.flag ? '켜짐' : '없음'}${PW.serverInfo ? ` · 서버등록 ${PW.serverInfo.subs}대` : ''} · v261203.0010</p>`;
   box.innerHTML = `<p class="hint" style="margin:0 0 10px">위에서부터 하나씩 확인해요. <b>!</b> 표시된 단계의 버튼을 누르면 다음으로 넘어가요.</p>` + h;
 }
 async function pwAct(act, t) {
@@ -3761,7 +3763,7 @@ async function pushDiag(extra) {
   const el = document.getElementById('pushDiag'); if (!el || !pushSupported()) return;
   let reg = null, sub = null; try { reg = await swReg(); sub = reg && await reg.pushManager.getSubscription(); } catch (e) {}
   let flag = ''; try { flag = localStorage.getItem(PUSH_FLAG) || ''; } catch (e) {}
-  el.textContent = (extra ? extra + ' · ' : '') + `점검: ${pushEnvName()} · 권한 ${Notification.permission === 'granted' ? '허용' : Notification.permission === 'denied' ? '차단' : '미설정'} · 서비스워커 ${reg ? '정상' : '없음'} · 기기 연결 ${sub ? '있음' : '없음'} · 기록 ${flag === '1' ? '켜짐' : '없음'} · v261202.2329`;
+  el.textContent = (extra ? extra + ' · ' : '') + `점검: ${pushEnvName()} · 권한 ${Notification.permission === 'granted' ? '허용' : Notification.permission === 'denied' ? '차단' : '미설정'} · 서비스워커 ${reg ? '정상' : '없음'} · 기기 연결 ${sub ? '있음' : '없음'} · 기록 ${flag === '1' ? '켜짐' : '없음'} · v261203.0010`;
 }
 function sameKey(sub) {
   try { const k = sub.options && sub.options.applicationServerKey; if (!k) return true;
@@ -3920,7 +3922,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261202.2329" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261203.0010" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -3949,7 +3951,7 @@ async function renderAuth() {
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
       <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261202.2329" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261203.0010" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 통합 회원 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
