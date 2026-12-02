@@ -426,6 +426,7 @@ body:has(.policy) .theme-fab{display:none}
 .thumb{position:relative;width:96px;height:96px;border-radius:12px;overflow:hidden;background:var(--surface2)}
 .thumb img{width:100%;height:100%;object-fit:cover}
 .thumb button,.pdf-chip button{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;display:grid;place-items:center}
+.w-warn{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;padding:11px 13px;border:1px solid #f0a35e;border-radius:12px;background:rgba(240,125,26,.08);color:#d9480f;font-size:12.5px;font-weight:600;line-height:1.5;word-break:keep-all}.w-warn svg{flex:none;margin-top:1px}[data-theme=dark] .w-warn{color:#ffb35c;border-color:#c46a1f;background:rgba(240,125,26,.1)}
 .pdf-chip{position:relative;display:flex;align-items:center;gap:8px;background:var(--surface2);border-radius:12px;padding:12px 40px 12px 12px;font-size:13px}
 .pdf-chip button{top:50%;transform:translateY(-50%);right:8px}
 /* rank */
@@ -734,6 +735,7 @@ const ICONS = {
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   logout: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
   shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/>',
@@ -3063,7 +3065,7 @@ function viewGuide() {
     ['비속어, 혐오 표현, 인신공격', '동료를 향한 비속어, 혐오 표현, 인신공격성 게시물 및 댓글을 금지합니다.'],
     ['사내 기밀정보 유출', '미공개 제품 정보, 내부 전략, 영업 실적 수치 등 기밀사항을 게시하지 마세요.']];
   shell(`<div class="page policy"><div class="subbar"><button class="back" data-act="back" aria-label="뒤로">${I('left')}</button><b>Compliance 가이드라인</b></div>
-    <div class="pol-hero">${I('shield', 24)}<div><b>VOY 커뮤니티 가이드라인</b><p>유한양행 세일즈 직원 모두가 안전하고 건설적인 소통을 할 수 있도록 아래 가이드라인을 준수해 주세요.</p></div></div>
+    <div class="pol-hero">${I('shield', 24)}<div><b>VOY 커뮤니티 가이드라인</b><p>유한양행 약품사업본부 직원 모두가 안전하고 건설적인 소통을 할 수 있도록 아래 가이드라인을 준수해 주세요.</p></div></div>
     <section class="pol-card pol-ok"><h4>${I('check', 18)} 권장 사항</h4><ol>${ok.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ol></section>
     <section class="pol-card pol-no"><h4>${I('x', 18)} 금지 사항</h4><ul>${no.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ul></section>
     <section class="pol-card pol-warn"><h4>⚠️ 위반 시 조치</h4><p>가이드라인을 위반한 게시물은 관리자에 의해 사전 통보 없이 삭제될 수 있으며, 반복적인 위반 시 계정 이용이 제한될 수 있습니다.</p></section>
@@ -3135,6 +3137,7 @@ async function viewWrite(editId) {
     <div class="panel">
       <label class="lbl">제목</label><input id="wtitle" maxlength="100" placeholder="제목을 입력해주세요" value="${esc(W.title)}">
       <label class="lbl">내용</label><textarea id="wbody" rows="10" placeholder="현장의 목소리를 자유롭게 들려주세요" style="min-height:220px">${esc(W.body)}</textarea>
+      <div class="w-warn">${I('alert', 16)}<span>비방·허위 정보·회사 기밀·개인정보가 포함된 글은 관리자에 의해 삭제될 수 있습니다.</span></div>
     </div>
     <button class="attach" data-act="w-link"><div class="ai">${I('link', 20)}</div><div><b>링크 첨부</b><small>외부 링크를 첨부할 수 있어요</small></div></button>
     <div class="attach-extra" id="wlinkbox"></div>
@@ -3711,7 +3714,7 @@ async function pwRender() {
     if (ok === true) h += `<div class="pw-done">✅ 모든 점검 완료 — 새 글이 올라오면 이 기기로 알림이 와요.<br><small>· 알림을 받을 다른 기기(PC·휴대폰)에서도 각각 한 번씩 켜 주세요.<br>· <b>내가 쓴 글은 나에게 알림이 오지 않아요</b> (다른 사람 글만).<br>· VOY™ 화면을 보고 있는 동안에는 알림 대신 피드에 바로 보여요.</small></div>`;
   } else h += step(6, null, '서버 → 기기 실제 알림 테스트', '');
   h += `<details class="pw-more"><summary>기기·브라우저별 자세한 설정 방법</summary><p class="hint">${esc(pushEnvName())} 기준으로 열려요.</p><button type="button" class="btn sm" data-act="push-help">설정 방법 열기</button></details>
-    <p class="hint pw-diag">점검: ${esc(pushEnvName())} · 권한 ${st.perm === 'granted' ? '허용' : st.perm === 'denied' ? '차단' : st.perm === 'x' ? '미지원' : '미설정'} · 서비스워커 ${st.reg ? '정상' : '없음'} · 연결 ${st.sub ? '있음' : '없음'} · 기록 ${st.flag ? '켜짐' : '없음'}${PW.serverInfo ? ` · 서버등록 ${PW.serverInfo.subs}대` : ''} · v261201.0853</p>`;
+    <p class="hint pw-diag">점검: ${esc(pushEnvName())} · 권한 ${st.perm === 'granted' ? '허용' : st.perm === 'denied' ? '차단' : st.perm === 'x' ? '미지원' : '미설정'} · 서비스워커 ${st.reg ? '정상' : '없음'} · 연결 ${st.sub ? '있음' : '없음'} · 기록 ${st.flag ? '켜짐' : '없음'}${PW.serverInfo ? ` · 서버등록 ${PW.serverInfo.subs}대` : ''} · v261202.1106</p>`;
   box.innerHTML = `<p class="hint" style="margin:0 0 10px">위에서부터 하나씩 확인해요. <b>!</b> 표시된 단계의 버튼을 누르면 다음으로 넘어가요.</p>` + h;
 }
 async function pwAct(act, t) {
@@ -3745,7 +3748,7 @@ async function pushDiag(extra) {
   const el = document.getElementById('pushDiag'); if (!el || !pushSupported()) return;
   let reg = null, sub = null; try { reg = await swReg(); sub = reg && await reg.pushManager.getSubscription(); } catch (e) {}
   let flag = ''; try { flag = localStorage.getItem(PUSH_FLAG) || ''; } catch (e) {}
-  el.textContent = (extra ? extra + ' · ' : '') + `점검: ${pushEnvName()} · 권한 ${Notification.permission === 'granted' ? '허용' : Notification.permission === 'denied' ? '차단' : '미설정'} · 서비스워커 ${reg ? '정상' : '없음'} · 기기 연결 ${sub ? '있음' : '없음'} · 기록 ${flag === '1' ? '켜짐' : '없음'} · v261201.0853`;
+  el.textContent = (extra ? extra + ' · ' : '') + `점검: ${pushEnvName()} · 권한 ${Notification.permission === 'granted' ? '허용' : Notification.permission === 'denied' ? '차단' : '미설정'} · 서비스워커 ${reg ? '정상' : '없음'} · 기기 연결 ${sub ? '있음' : '없음'} · 기록 ${flag === '1' ? '켜짐' : '없음'} · v261202.1106`;
 }
 function sameKey(sub) {
   try { const k = sub.options && sub.options.applicationServerKey; if (!k) return true;
@@ -3904,7 +3907,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261201.0853" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261202.1106" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -3933,7 +3936,7 @@ async function renderAuth() {
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
       <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261201.0853" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261202.1106" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 통합 회원 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
