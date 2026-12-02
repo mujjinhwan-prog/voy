@@ -680,6 +680,17 @@ body:has(.policy) .theme-fab{display:none}
 .install.ok{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));background:color-mix(in srgb,var(--accent) 7%,var(--surface));cursor:default}
 .install.ok .chk{width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;margin-right:6px;vertical-align:-4px}
 .install.ok .re{background:none;border:0;padding:0;margin-top:4px;color:var(--accent);font-size:12.5px;font-weight:700;text-decoration:underline;cursor:pointer}
+.install.must{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface));box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 18%,transparent)}
+.install.must small strong{color:var(--accent);font-weight:800}
+.install.must .go{animation:mustPulse 1.8s ease-in-out infinite}
+@keyframes mustPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
+.must-b{font-style:normal;display:inline-block;margin-right:6px;padding:1px 7px;border-radius:99px;background:#e03131;color:#fff;font-size:11px;font-weight:800;vertical-align:2px}
+.must-env{color:var(--muted);font-size:11.5px}
+.br-guide{margin:8px 0 0;padding:9px 12px;border:1px dashed color-mix(in srgb,var(--accent) 45%,var(--border));border-radius:12px;background:var(--surface);display:grid;grid-template-columns:1fr;gap:4px;font-size:12px;color:var(--muted)}
+.br-guide .bg-row{display:flex;align-items:center;gap:5px;white-space:nowrap}.br-guide b{color:var(--text)}
+.br-guide .bg-warn{grid-column:1/-1;margin:4px 0 0;color:#d9480f;font-weight:600;text-align:center;white-space:normal}.br-guide .bg-warn b{color:#d9480f}
+.must-warn{display:inline-block;margin-bottom:4px;color:#d9480f;font-weight:600}.must-warn b{color:#d9480f}
+@media(prefers-reduced-motion:reduce){.install.must .go{animation:none}}
 .install .go{margin-left:auto;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:13px;padding:8px 13px;border-radius:99px;white-space:nowrap}
 .steps{counter-reset:st;list-style:none;margin:6px 0 0}
 .steps li{counter-increment:st;display:flex;gap:10px;align-items:flex-start;padding:9px 0;font-size:14px;line-height:1.5;border-bottom:1px dashed var(--border)}
@@ -2455,8 +2466,25 @@ function installCardHTML() {
   if (appInstalledHere()) return `<div class="install ok"><img src="icons/voy-192.png?v=4" alt="VOY™ 아이콘">
     <div><b><span class="chk">✓</span>이 기기에 VOY™ 앱이 설치되어 있어요</b><small>${mob ? '홈 화면' : '바탕화면·시작 메뉴'}의 <b style="display:inline;font-size:inherit">VOY™ 아이콘</b>으로 열면 주소창 없이 앱 화면으로 열려요.</small>
     <button type="button" class="re" data-act="reinstall">아이콘이 없나요? 다시 설치하기</button></div></div>`;
-  return `<button class="install" data-act="install" type="button"><img src="icons/voy-192.png?v=4" alt="VOY™ 아이콘">
-    <div><b>VOY™ 바로가기 아이콘 설치</b><small>${mob ? '홈 화면에 아이콘을 추가하고 앱처럼 바로 열어보세요' : 'PC 바탕화면·작업표시줄에 아이콘을 추가하고 바로 열어보세요. 새 글·공지글이 올라올 때 알림을 드립니다.'}</small></div><span class="go">설치</span></button>`;
+  return `<button class="install must" data-act="install" type="button"><img src="icons/voy-192.png?v=4" alt="VOY™ 아이콘">
+    <div><b><em class="must-b">필수</em>VOY™ 앱을 꼭 설치해 주세요</b><small>${mob ? '홈 화면에 VOY™ 아이콘을 추가하고 그 아이콘으로 열어 주세요.' : 'PC 바탕화면·작업표시줄에 VOY™ 아이콘을 추가하고 그 아이콘으로 열어 주세요.'}<br><strong>설치한 앱에서만 새 글·공지 알림을 받을 수 있어요.</strong></small></div><span class="go">설치하기</span></button>
+    ${browserGuideHTML()}`;
+}
+/* 대문: 설치할 브라우저 안내 (PC·안드로이드 Chrome / 아이폰 Safari) + 지금 브라우저가 맞지 않으면 경고 */
+function browserGuideHTML() {
+  const e = Inst.env(), ua = e.ua;
+  const edge = /Edg\//.test(ua), chrome = /Chrome\//.test(ua) && !edge && !e.samsung && !/OPR\/|Whale\//.test(ua);
+  let warn = '';
+  if (e.inApp) warn = `지금은 ${e.kakao ? '카카오톡' : '앱'} 안의 화면이에요. 오른쪽 위 메뉴에서 <b>${e.ios ? 'Safari' : 'Chrome'}로 열기</b>를 눌러 주세요.`;
+  else if (e.ios && (e.crios || e.edgios || e.fxios || /NAVER|Whale/i.test(ua))) warn = '아이폰은 <b>Safari</b>에서만 알림이 되는 앱으로 설치돼요. 이 주소를 Safari로 열어 주세요.';
+  else if (e.android && !chrome) warn = `지금은 ${e.samsung ? '삼성 인터넷' : '다른 브라우저'}이에요. 알림이 잘 오도록 <b>Chrome</b>으로 열어서 설치해 주세요.`;
+  else if (!e.mob && !chrome && !edge) warn = 'PC는 <b>Chrome</b>(또는 Edge)에서 설치해 주세요.';
+  return `<div class="br-guide">
+    <div class="bg-row"><span class="bg-ic">💻</span><span><b>PC</b> · Chrome에서 설치</span></div>
+    <div class="bg-row"><span class="bg-ic">🤖</span><span><b>안드로이드</b> · Chrome에서 설치</span></div>
+    <div class="bg-row"><span class="bg-ic">🍎</span><span><b>아이폰</b> · Safari → 공유 ⬆ → 홈 화면에 추가</span></div>
+    ${warn ? `<p class="bg-warn">⚠ ${warn}</p>` : ''}
+  </div>`;
 }
 function doInstall() { return Inst.run(); }
 /* 내 정보: 바로가기(앱) 설치 영역 */
@@ -3731,7 +3759,7 @@ async function pwRender() {
     if (ok === true) h += `<div class="pw-done">✅ 모든 점검 완료 — 새 글이 올라오면 이 기기로 알림이 와요.<br><small>· 알림을 받을 다른 기기(PC·휴대폰)에서도 각각 한 번씩 켜 주세요.<br>· <b>내가 쓴 글은 나에게 알림이 오지 않아요</b> (다른 사람 글만).<br>· VOY™ 화면을 보고 있는 동안에는 알림 대신 피드에 바로 보여요.</small></div>`;
   } else h += step(6, null, '서버 → 기기 실제 알림 테스트', '');
   h += `<details class="pw-more"><summary>기기·브라우저별 자세한 설정 방법</summary><p class="hint">${esc(pushEnvName())} 기준으로 열려요.</p><button type="button" class="btn sm" data-act="push-help">설정 방법 열기</button></details>
-    <p class="hint pw-diag">점검: ${esc(pushEnvName())} · 권한 ${st.perm === 'granted' ? '허용' : st.perm === 'denied' ? '차단' : st.perm === 'x' ? '미지원' : '미설정'} · 서비스워커 ${st.reg ? '정상' : '없음'} · 연결 ${st.sub ? '있음' : '없음'} · 기록 ${st.flag ? '켜짐' : '없음'}${PW.serverInfo ? ` · 서버등록 ${PW.serverInfo.subs}대` : ''} · v261203.0808</p>`;
+    <p class="hint pw-diag">점검: ${esc(pushEnvName())} · 권한 ${st.perm === 'granted' ? '허용' : st.perm === 'denied' ? '차단' : st.perm === 'x' ? '미지원' : '미설정'} · 서비스워커 ${st.reg ? '정상' : '없음'} · 연결 ${st.sub ? '있음' : '없음'} · 기록 ${st.flag ? '켜짐' : '없음'}${PW.serverInfo ? ` · 서버등록 ${PW.serverInfo.subs}대` : ''} · v261203.0842</p>`;
   box.innerHTML = `<p class="hint" style="margin:0 0 10px">위에서부터 하나씩 확인해요. <b>!</b> 표시된 단계의 버튼을 누르면 다음으로 넘어가요.</p>` + h;
 }
 async function pwAct(act, t) {
@@ -3765,7 +3793,7 @@ async function pushDiag(extra) {
   const el = document.getElementById('pushDiag'); if (!el || !pushSupported()) return;
   let reg = null, sub = null; try { reg = await swReg(); sub = reg && await reg.pushManager.getSubscription(); } catch (e) {}
   let flag = ''; try { flag = localStorage.getItem(PUSH_FLAG) || ''; } catch (e) {}
-  el.textContent = (extra ? extra + ' · ' : '') + `점검: ${pushEnvName()} · 권한 ${Notification.permission === 'granted' ? '허용' : Notification.permission === 'denied' ? '차단' : '미설정'} · 서비스워커 ${reg ? '정상' : '없음'} · 기기 연결 ${sub ? '있음' : '없음'} · 기록 ${flag === '1' ? '켜짐' : '없음'} · v261203.0808`;
+  el.textContent = (extra ? extra + ' · ' : '') + `점검: ${pushEnvName()} · 권한 ${Notification.permission === 'granted' ? '허용' : Notification.permission === 'denied' ? '차단' : '미설정'} · 서비스워커 ${reg ? '정상' : '없음'} · 기기 연결 ${sub ? '있음' : '없음'} · 기록 ${flag === '1' ? '켜짐' : '없음'} · v261203.0842`;
 }
 function sameKey(sub) {
   try { const k = sub.options && sub.options.applicationServerKey; if (!k) return true;
@@ -3924,7 +3952,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261203.0808" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261203.0842" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -3951,9 +3979,9 @@ async function renderAuth() {
       </div>
       <div class="err-msg" id="aerr"></div>
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
-      <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.'}</p>
+      <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.' : '<span class="must-warn">⚠ 지금은 브라우저 화면이에요. <b>위에서 VOY™ 앱을 설치</b>한 뒤<br>설치된 아이콘으로 열어야 알림을 받을 수 있어요.</span>') + '<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261203.0808" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261203.0842" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 통합 회원 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
