@@ -391,7 +391,14 @@ td.tt span{cursor:pointer}
 .mem-stats .ms svg{color:var(--muted)}.mem-stats .ms b{margin-left:auto;font-size:20px;font-weight:900;color:var(--text);font-variant-numeric:tabular-nums}.mem-stats .ms small{color:var(--muted)}
 .mem-stats .ms.warn b{color:var(--point)}
 .mem-compact{padding-top:16px}
-.mem-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.mem-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+/* 회원 목록 도구줄: 버튼 · 조직 필터 · 상태 필터 · 좋아요 기준월을 한 줄에 */
+.mem-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.mem-bar .mb-sep{width:1px;height:22px;background:var(--border);flex-shrink:0}
+.mem-bar .btn.sm{height:34px;padding:0 12px;font-size:12.5px}
+.pills.sm{gap:4px}.pills.sm button{padding:0 12px;height:34px;font-size:12.5px}
+.mem-bar .mem-like{margin-left:auto;gap:4px;font-size:12px;white-space:nowrap;color:#e8590c}.mem-bar .mem-like select{min-width:0;width:auto;height:34px;line-height:32px;font-size:12.5px;padding-left:10px}
+@media(max-width:760px){.mem-bar .mb-sep{display:none}.mem-bar .mem-like{margin-left:0}}
 .mem-head h2{margin:0;font-size:17px}.mem-head small{color:var(--muted);font-size:12px}
 .mem-btns{display:flex;gap:6px;flex-wrap:wrap}
 .mem-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
@@ -2258,7 +2265,7 @@ function renderLogin(msg) {
   root.innerHTML = `<div class="login"><form class="box" id="lf"><div class="logo">${I('shield', 26)}</div><h1>관리자 콘솔</h1><p class="hint" style="margin-bottom:10px">Voice of YUHAN · 관리자 아이디로 로그인하세요</p>
     <label class="lbl">관리자 아이디</label><input id="lid" autocomplete="username" autocapitalize="off" placeholder="admin">
     <label class="lbl">비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
-    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261204.0030</p>
+    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261204.0107</p>
     <div class="err-msg" id="lerr">${esc(msg || '')}</div><button class="btn primary block" id="lbtn">로그인</button>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · 관리자 콘솔은 <b>admin / admin1234</b>만 들어올 수 있어요</p><p class="hint" style="text-align:center"><a href="#" id="lreset">로그인이 안 되면: 데모 데이터 초기화</a></p>` : ''}
     <p class="hint" style="text-align:center;margin-top:14px"><a href="${USER_PAGE_URL}">← 커뮤니티로 이동</a></p></form></div>`;
@@ -2496,10 +2503,15 @@ function pageMembers(c) {
   ]), { empty: '회원이 없습니다. [엑셀 일괄 등록]으로 회원 명단을 올려주세요.' });
   const nPw = users.filter(p => p.must_change_pw).length, nNew = users.filter(p => monthKeyOf(p.created_at) === mk).length;
   c.innerHTML = `<div class="mem-stats"><div class="ms">${I('users', 17)}<span>전체 회원</span><b>${users.length}</b><small>명</small></div><div class="ms ${nPw ? 'warn' : ''}">${I('lock', 17)}<span>비밀번호 미변경</span><b>${nPw}</b><small>명</small></div><div class="ms">${I('userplus', 17)}<span>이번 달 신규</span><b>${nNew}</b><small>명</small></div></div>
-  <div class="panel mem-compact"><div class="mem-head"><div><h2>회원 목록</h2><small>로그인: 회사 이메일 + 비밀번호(${MEMBER_LITE ? '초기 비밀번호는 등록 시 지정' : '초기값 사번'}) · 조직명(ETC/OTC/총괄자)은 부서명에 'OTC'가 있으면 OTC, 그 외 ETC로 자동 — 목록에서 바로 바꿀 수도 있어요 · e_admin·o_admin 계정은 [권한·운영진]</small></div>
-      <div class="mem-btns"><button class="btn sm" data-act="xls-template">${I('download', 15)} 엑셀 양식</button><button class="btn sm primary" data-act="xls-upload">${I('plus', 15)} 엑셀 일괄 등록</button><button class="btn sm" data-act="mem-new">${I('userplus', 15)} 회원 추가</button><button class="btn sm" data-act="csv" data-t="members">${I('download', 15)} CSV</button></div></div>
-    <div class="mem-filters"><div class="pills">${[['', 'ETC+OTC'], ['etc', 'ETC'], ['otc', 'OTC']].map(([k, t]) => `<button class="${(f.org || '') === k ? 'on' : ''}" data-act="morg" data-v="${k}">${t}</button>`).join('')}</div><div class="pills">${[['', '전체'], ['active', '정상'], ['pw', '비밀번호 미변경'], ['blocked', '이용 제한']].map(([k, t]) => `<button class="${f.role === k ? 'on' : ''}" data-act="mrole" data-v="${k}">${t}</button>`).join('')}</div>
-      <label class="mem-like">${I('heart', 15)} 누른 좋아요 기준월 <select data-f="likeMonth">${monthOpts(f.likeMonth).replace('전체 기간', '누적 전체')}</select></label></div>
+  <div class="panel mem-compact"><div class="mem-head"><h2>회원 목록</h2><small>로그인: 회사 이메일 + 비밀번호(초기 비밀번호는 사번) · 조직명은 부서명에 'OTC'가 있으면 OTC, 그 외 ETC로 자동 (목록에서 바로 변경 가능) · e_admin·o_admin 계정은 [권한·운영진]</small></div>
+    <div class="mem-bar">
+      <div class="mem-btns"><button class="btn sm" data-act="xls-template">${I('download', 15)} 엑셀 양식</button><button class="btn sm primary" data-act="xls-upload">${I('plus', 15)} 엑셀 일괄 등록</button><button class="btn sm" data-act="mem-new">${I('userplus', 15)} 회원 추가</button><button class="btn sm" data-act="csv" data-t="members">${I('download', 15)} CSV</button></div>
+      <span class="mb-sep"></span>
+      <div class="pills sm">${[['', 'ETC+OTC'], ['etc', 'ETC'], ['otc', 'OTC']].map(([k, t]) => `<button class="${(f.org || '') === k ? 'on' : ''}" data-act="morg" data-v="${k}">${t}</button>`).join('')}</div>
+      <span class="mb-sep"></span>
+      <div class="pills sm">${[['', '전체'], ['active', '정상'], ['pw', '비밀번호 미변경'], ['blocked', '이용 제한']].map(([k, t]) => `<button class="${f.role === k ? 'on' : ''}" data-act="mrole" data-v="${k}">${t}</button>`).join('')}</div>
+      <label class="mem-like" title="'누른 좋아요' 칸의 기준월">${I('heart', 15)}<select data-f="likeMonth">${monthOpts(f.likeMonth).replace('전체 기간', '누적 전체')}</select></label>
+    </div>
     ${t.html}</div><input type="file" id="xlsFile" accept=".xlsx,.xls,.csv" hidden>`;
   document.getElementById('xlsFile').onchange = e => { const f0 = e.target.files[0]; e.target.value = ''; if (f0) xlsImport(f0); };
   bindFilters('members');
