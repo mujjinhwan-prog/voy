@@ -1044,7 +1044,7 @@ function fmtDT(iso) { if (!iso) return ''; const d = new Date(new Date(iso).getT
 const MEMBER_LITE = true;
 const MEMBER_FIELDS_ALL = [['real_name', '성명'], ['emp_no', '사번'], ['category', '구분'], ['org_branch', '조직지점'], ['work_branch', '근무지점'], ['sales_office', '영업소'], ['position', '직위'], ['duty', '직책']];
 // LITE에서도 부서명·지점명·직책은 받음 (통합관리자만 보는 정보) — 사번·구분·영업소·직위는 계속 미수집
-const MEMBER_FIELDS_LITE = [['real_name', '성명'], ['org_branch', '부서명'], ['work_branch', '지점명'], ['duty', '직책']];
+const MEMBER_FIELDS_LITE = [['real_name', '성명'], ['emp_no', '사번'], ['org_branch', '부서명'], ['work_branch', '지점명'], ['duty', '직책']];   // 사번: 숫자 8자리 (초기 비밀번호로도 사용)
 const MEMBER_FIELDS = MEMBER_LITE ? MEMBER_FIELDS_LITE : MEMBER_FIELDS_ALL;
 
 const NICK_ADJ = ['사랑스러운','유쾌한','든든한','활기찬','밝은','용감한','씩씩한','다정한','상냥한','명랑한','슬기로운','부지런한','느긋한','당당한','반짝이는','포근한','따뜻한','재빠른','신중한','엉뚱한','귀여운','멋진','행복한','즐거운','싱그러운','튼튼한','꼼꼼한','차분한','유능한','열정적인','수줍은','친절한','성실한','현명한','빛나는','상큼한','듬직한','늠름한','다정다감한','호탕한'];
@@ -1708,6 +1708,7 @@ const API = {
       if (!sup) { delete patch.role; delete patch.perms; delete patch.cross_org; delete patch.org; }
       if (u.role === 'super') { delete patch.role; delete patch.cross_org; }
       if (patch.role && !['user', 'e_admin', 'o_admin'].includes(patch.role)) delete patch.role;
+      if (u.role === 'user' && patch.org_branch && patch.org === undefined && patch.org_branch !== u.org_branch) patch.org = /otc/i.test(patch.org_branch) ? 'otc' : 'etc';   // 부서명에 OTC → OTC (DB 트리거와 같은 규칙)
       if (patch.role === 'e_admin') { patch.org = 'etc'; patch.cross_org = false; } if (patch.role === 'o_admin') { patch.org = 'otc'; patch.cross_org = false; }
       if (patch.nickname && patch.nickname !== u.nickname) { await this.changeNickname(patch.nickname, id); delete patch.nickname; }
       Object.assign(u, patch); if (patch.org_branch !== undefined) u.dept = patch.org_branch; Local.save(); return;
@@ -4125,7 +4126,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261203.1731" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261204.0030" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -4154,7 +4155,7 @@ async function renderAuth() {
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
       <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.<br>' : '') + '비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261203.1731" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261204.0030" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 총괄자 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
