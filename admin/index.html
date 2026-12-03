@@ -390,6 +390,46 @@ td.tt span{cursor:pointer}
 .mem-compact td{padding:8px 8px}
 .mem-compact .th-sub{font-weight:500;color:var(--muted);font-size:10.5px}
 .mem-compact .pst,.mem-compact .status-blocked{white-space:nowrap;font-size:11.5px}
+/* 회원 목록 — PC: 글자·간격을 줄여 가로 스크롤 없이 한 화면에 */
+.mem-compact table{font-size:12px;width:100%}
+.mem-compact th{font-size:11px;padding:7px 4px;letter-spacing:-.2px;white-space:nowrap}
+.mem-compact th .sa{font-size:9px;margin-left:1px}
+.mem-compact td{padding:6px 4px;letter-spacing:-.2px}
+.mem-compact td.ell{max-width:92px}.mem-compact td.ell>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mem-compact td[data-k=email]{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px}
+.mem-compact .mem-sel{padding:4px 18px 4px 6px!important;font-size:11.5px!important;min-width:58px}
+.mem-compact select.mem-sel[data-mem-kind]{min-width:80px}
+.mem-compact .lastm{min-width:0}.mem-compact .lastm b{font-size:11.5px}.mem-compact .lastm small,.mem-compact .dt2 small{font-size:10.5px}
+.mem-compact .lastr{min-width:0;max-width:150px}
+.mem-compact .cnt-btn{padding:2px 6px}
+.mem-compact .tbl-wrap{overflow-x:auto}
+/* 모바일: 표 대신 회원 카드 — 위: 닉네임·성명 / 소속 3칸 / 숫자 3칸 / 접속 정보 2칸 */
+@media(max-width:760px){
+  .mem-compact .tbl-wrap{margin:0;border-top:0;overflow:visible}
+  .mem-compact table,.mem-compact tbody{display:block}
+  .mem-compact thead{display:none}
+  .mem-compact tbody tr{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 8px;padding:12px 12px 10px;margin:0 0 10px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .mem-compact tbody td{display:flex;flex-direction:column;gap:2px;padding:0!important;border:0!important;max-width:none!important;text-align:left!important;font-size:12.5px;min-width:0;grid-column:span 2}
+  .mem-compact tbody td::before{content:attr(data-l);font-size:10px;font-weight:600;color:var(--muted);letter-spacing:-.2px;white-space:nowrap}
+  .mem-compact tbody td[data-k=nickname]{order:-2;grid-column:1/4;font-size:15.5px;padding-right:4px!important}
+  .mem-compact tbody td[data-k=real_name]{order:-1;grid-column:4/7;font-size:15.5px;padding-right:30px!important}
+  .mem-compact tbody td[data-k=nickname]::before,.mem-compact tbody td[data-k=real_name]::before{font-size:10px}
+  .mem-compact tbody td[data-k=act]{position:absolute;right:8px;top:8px}
+  .mem-compact tbody td[data-k=act]::before{content:none}
+  .mem-compact tbody td[data-k=org],.mem-compact tbody td[data-k=kind]{grid-column:span 3}
+  .mem-compact tbody td[data-k=email]{grid-column:1/-1;font-size:12px;white-space:normal;word-break:break-all;flex-direction:row;align-items:baseline;gap:6px}
+  .mem-compact tbody td[data-k=org_branch],.mem-compact tbody td[data-k=work_branch],.mem-compact tbody td[data-k=duty]{background:var(--surface2);border-radius:8px;padding:5px 7px!important}
+  .mem-compact tbody td.ell>span{white-space:normal;word-break:break-all;overflow:visible;text-overflow:clip}
+  .mem-compact tbody td[data-k=posts],.mem-compact tbody td[data-k=cmts],.mem-compact tbody td[data-k=likes]{align-items:center;text-align:center!important;border-top:1px dashed var(--border)!important;padding-top:6px!important;font-size:14px;font-weight:700}
+  .mem-compact tbody td[data-k=status],.mem-compact tbody td[data-k=created]{grid-column:span 3;flex-direction:row;align-items:center;gap:6px}
+  .mem-compact tbody td[data-k=created] .dt2 br,.mem-compact tbody td[data-k=created] .dt2 small{display:none}
+  .mem-compact tbody td[data-k=lastm],.mem-compact tbody td[data-k=lastr]{grid-column:span 3}
+  .mem-compact .lastr{max-width:none}
+  .mem-compact .mem-sel{width:100%!important;min-width:0}
+  .mem-compact tbody tr:has(.empty){display:block}
+  .mem-compact tbody td:has(.empty)::before{content:none}
+}
+
 .dt2{display:inline-block;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap}.dt2 small{color:var(--muted);font-size:11.5px}
 
 .aw-pub{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;border:1.5px dashed var(--border);margin-bottom:12px;background:var(--surface2)}
@@ -743,11 +783,13 @@ function surveyStatus(sv) {
 const SURVEY_STATUS = { draft: '준비 중', before: '시작 전', open: '진행 중', closed: '종료' };
 function fmtDT(iso) { if (!iso) return ''; const d = new Date(new Date(iso).getTime() + KST_OFFSET); const z = n => String(n).padStart(2, '0');
   return `${d.getUTCFullYear()}.${z(d.getUTCMonth() + 1)}.${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`; }
-// MEMBER_LITE: 회원 정보는 이메일·성명만 받습니다 (사번·구분·조직지점·근무지점·영업소·직위·직책 미수집).
+// MEMBER_LITE: 회원 정보는 이메일·성명·부서명·지점명·직책만 받습니다 (사번·구분·영업소·직위 미수집).
 // 전체 항목으로 되돌리려면 false로 바꾸면 됩니다. (DB 컬럼은 그대로 두고 화면·등록에서만 제외)
 const MEMBER_LITE = true;
 const MEMBER_FIELDS_ALL = [['real_name', '성명'], ['emp_no', '사번'], ['category', '구분'], ['org_branch', '조직지점'], ['work_branch', '근무지점'], ['sales_office', '영업소'], ['position', '직위'], ['duty', '직책']];
-const MEMBER_FIELDS = MEMBER_LITE ? MEMBER_FIELDS_ALL.slice(0, 1) : MEMBER_FIELDS_ALL;
+// LITE에서도 부서명·지점명·직책은 받음 (최고관리자만 보는 정보) — 사번·구분·영업소·직위는 계속 미수집
+const MEMBER_FIELDS_LITE = [['real_name', '성명'], ['org_branch', '부서명'], ['work_branch', '지점명'], ['duty', '직책']];
+const MEMBER_FIELDS = MEMBER_LITE ? MEMBER_FIELDS_LITE : MEMBER_FIELDS_ALL;
 
 const NICK_ADJ = ['사랑스러운','유쾌한','든든한','활기찬','밝은','용감한','씩씩한','다정한','상냥한','명랑한','슬기로운','부지런한','느긋한','당당한','반짝이는','포근한','따뜻한','재빠른','신중한','엉뚱한','귀여운','멋진','행복한','즐거운','싱그러운','튼튼한','꼼꼼한','차분한','유능한','열정적인','수줍은','친절한','성실한','현명한','빛나는','상큼한','듬직한','늠름한','다정다감한','호탕한'];
 const NICK_ANI = ['강아지','고양이','고래','물범','매','하늘소','판다','수달','펭귄','다람쥐','토끼','여우','코알라','부엉이','돌고래','사자','호랑이','기린','햄스터','알파카','너구리','사슴','오리','거북이','미어캣','치타','라쿤','곰','참새','두더지','고슴도치','캥거루','플라밍고','올빼미','앵무새','해달','얼룩말','하마','황새'];
@@ -2158,7 +2200,7 @@ function renderLogin(msg) {
   root.innerHTML = `<div class="login"><form class="box" id="lf"><div class="logo">${I('shield', 26)}</div><h1>관리자 콘솔</h1><p class="hint" style="margin-bottom:10px">Voice of YUHAN · 관리자 아이디로 로그인하세요</p>
     <label class="lbl">관리자 아이디</label><input id="lid" autocomplete="username" autocapitalize="off" placeholder="admin">
     <label class="lbl">비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
-    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261203.0808</p>
+    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261203.1004</p>
     <div class="err-msg" id="lerr">${esc(msg || '')}</div><button class="btn primary block" id="lbtn">로그인</button>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · 관리자 콘솔은 <b>admin / admin1234</b>만 들어올 수 있어요</p><p class="hint" style="text-align:center"><a href="#" id="lreset">로그인이 안 되면: 데모 데이터 초기화</a></p>` : ''}
     <p class="hint" style="text-align:center;margin-top:14px"><a href="${USER_PAGE_URL}">← 커뮤니티로 이동</a></p></form></div>`;
@@ -2242,7 +2284,7 @@ function dtHTML(k, rows, cols, o = {}) {
       ? `<th class="${c.cls || ''}">${c.l}</th>`
       : `<th class="sortable ${c.cls || ''} ${st.sort === c.k ? 'on' : ''}" data-act="sort" data-t="${k}" data-k="${c.k}" title="클릭하면 오름차순/내림차순 정렬">${c.l}<span class="sa">${st.sort === c.k ? (st.dir > 0 ? '▲' : '▼') : '⇅'}</span></th>`).join('')}</tr>
 `;
-  const body = view.map(r => `<tr>${o.sel ? `<td><input type="checkbox" class="ck" data-act="sel" data-id="${r.id}" ${A.sel.has(r.id) ? 'checked' : ''}></td>` : ''}${cols.map(c => `<td class="${c.cls || ''}">${c.r ? c.r(r) : esc(c.v(r) ?? '')}</td>`).join('')}</tr>`).join('')
+  const body = view.map(r => `<tr>${o.sel ? `<td><input type="checkbox" class="ck" data-act="sel" data-id="${r.id}" ${A.sel.has(r.id) ? 'checked' : ''}></td>` : ''}${cols.map(c => `<td class="${c.cls || ''}" data-k="${c.k}" data-l="${esc(c.ml || String(c.l).replace(/<br>.*$/s, '').replace(/<[^>]+>|🔒/g, '').trim())}">${c.r ? c.r(r) : esc(c.v(r) ?? '')}</td>`).join('')}</tr>`).join('')
     || `<tr><td colspan="${cols.length + (o.sel ? 1 : 0)}"><div class="empty">${o.empty || '데이터가 없습니다'}</div></td></tr>`;
   let pg = '';
   if (pages > 1) { const cur = st.page, from = Math.max(1, Math.min(cur - 4, pages - 8)), to = Math.min(pages, from + 8);
@@ -2260,7 +2302,7 @@ document.addEventListener('input', e => {
   clearTimeout(el._t); el._t = setTimeout(() => { const st = tsOf(el.dataset.tf); st.f[el.dataset.k] = el.value; st.page = 1; renderPage(); }, 250);
 });
 const SUP = () => A.me && A.me.role === 'super';
-const LITE_COLS = ['emp', 'dept', 'work', 'pos', 'duty'];   // MEMBER_LITE일 때 숨기는 열 (사번·소속·직위 등)
+const LITE_COLS = ['emp', 'dept', 'work', 'pos'];   // MEMBER_LITE일 때 숨기는 열 (사번·소속·직위 등)
 const supOnly = cols => cols.filter(c => (!c.sup || SUP()) && !(MEMBER_LITE && LITE_COLS.includes(c.k)));
 const pill = v => v ? `<span class="dept-pill">${esc(v)}</span>` : '<span class="dim">-</span>';
  /* 26.11.08 ⏎ 12:18 (좁은 표용) */
@@ -2371,7 +2413,8 @@ function pageComments(c) {
 /* ---------------- 회원 관리 (일반 회원) ---------------- */
 function likesOf(uid, mk) { return A.likeCounts.reduce((n, r) => n + (r.user_id === uid && (!mk || r.month_key === mk) ? +r.cnt : 0), 0); }
 function countsByUser() { const pc = {}, cc = {}; A.posts.forEach(p => pc[p.user_id] = (pc[p.user_id] || 0) + 1); A.comments.forEach(x => cc[x.user_id] = (cc[x.user_id] || 0) + 1); return { pc, cc }; }
-function detailCols() { return MEMBER_FIELDS.map(([k, l]) => ({ k, l, v: p => p[k], cls: k === 'emp_no' ? 'mono' : (k === 'real_name' ? 'b nowrap' : 'nowrap'), r: k === 'org_branch' ? p => pill(p[k]) : undefined })); }
+function detailCols() { return MEMBER_FIELDS.map(([k, l]) => ({ k, l: k === 'real_name' ? l : l + ' 🔒', ml: l, sup: k !== 'real_name', v: p => p[k], cls: k === 'emp_no' ? 'mono' : (k === 'real_name' ? 'b nowrap' : 'nowrap ell'),
+  r: k === 'real_name' ? undefined : p => p[k] ? `<span title="${esc(p[k])}">${esc(p[k])}</span>` : '<span class="dim">-</span>' })); }
 function pageMembers(c) {
   const f = A.f.members, mk = curMonth(), { pc, cc } = countsByUser();
   const users = A.profiles.filter(p => !isAdminRole(p.role)).filter(p => !f.org || roomsOf(p).includes(f.org));
@@ -2382,12 +2425,11 @@ function pageMembers(c) {
         ? `<select class="mem-sel" data-mem-org="${p.id}">${['etc', 'otc'].map(o => `<option value="${o}" ${orgOf(p) === o ? 'selected' : ''}>${ORG_NAME[o]}</option>`).join('')}</select>` : `<b>${roomsOf(p).map(o => ORG_NAME[o]).join(' + ')}</b>` },
     { k: 'kind', l: '권한', v: p => KIND_LABEL[memberKind(p)], r: p => p.role === 'user'
         ? `<select class="mem-sel" data-mem-kind="${p.id}"><option value="member" ${!p.cross_org ? 'selected' : ''}>회원</option><option value="cross" ${p.cross_org ? 'selected' : ''}>통합 회원</option></select>` : `<span class="kind-b ${memberKind(p)}">${KIND_LABEL[memberKind(p)]}</span>` },
-    ...detailCols().slice(0, 2),
+    ...detailCols().slice(0, 1),
     { k: 'email', l: `이메일<br><small class="th-sub">(@${COMPANY_DOMAIN})</small>`, v: p => p.email, cls: 'mono dim', r: p => esc(String(p.email || '').endsWith('@' + COMPANY_DOMAIN) ? p.email.slice(0, -(COMPANY_DOMAIN.length + 1)) : p.email || '') },
-    ...detailCols().slice(2).filter(c => c.k !== 'sales_office'),   // 영업소 열은 목록에서 숨김 (회원 정보·엑셀에는 그대로 저장)
+    ...detailCols().slice(1).filter(c => c.k !== 'sales_office'),   // 영업소 열은 목록에서 숨김 (회원 정보·엑셀에는 그대로 저장)
     { k: 'status', l: '상태', v: p => p.status === 'blocked' ? '이용 제한' : p.must_change_pw ? '비밀번호 미변경' : '정상', r: p => p.status === 'blocked' ? '<span class="status-blocked">이용 제한</span>' : p.must_change_pw ? '<span class="pst wait" title="비밀번호 미변경">미변경</span>' : '<span class="pst on">정상</span>' },
     { k: 'created', l: '가입일', v: p => p.created_at, s: p => fmtDT(p.created_at), r: p => dtCell2(p.created_at) },
-    { k: 'seen', l: '최근 활동일', v: p => p.last_seen, s: p => fmtDT(p.last_seen), r: p => dtCell2(p.last_seen) },
     { k: 'posts', l: '게시글 🔒', sup: true, v: p => pc[p.id] || 0, cls: 'num', ns: true, r: p => pc[p.id] ? `<button class="cnt-btn" data-act="mem-posts" data-id="${p.id}" title="이 회원이 쓴 글 보기">${pc[p.id]}</button>` : '0' },
     { k: 'cmts', l: '댓글 🔒', sup: true, v: p => cc[p.id] || 0, cls: 'num', ns: true, r: p => cc[p.id] ? `<button class="cnt-btn" data-act="mem-cmts" data-id="${p.id}" title="이 회원이 쓴 댓글 보기">${cc[p.id]}</button>` : '0' },
     { k: 'likes', l: `${I('heart', 14)} 누른 좋아요<br><small style="font-weight:500">${f.likeMonth ? monthLabel(f.likeMonth, true) : '누적'}</small>`, v: p => likesOf(p.id, f.likeMonth), cls: 'num c-like', ns: true },
@@ -2478,7 +2520,7 @@ function memberNewModal() {
 }
 
 /* ---------------- 엑셀 일괄 등록 ---------------- */
-const XLS_HEAD = MEMBER_LITE ? ['이메일', '성명', '닉네임', '조직(ETC/OTC)', '초기비밀번호'] : ['이메일', '성명', '사번', '닉네임', '조직(ETC/OTC)', '구분', '조직지점', '근무지점', '영업소', '직위', '직책', '초기비밀번호'];
+const XLS_HEAD = MEMBER_LITE ? ['이메일', '성명', '부서명', '지점명', '직책', '닉네임', '조직(ETC/OTC)', '초기비밀번호'] : ['이메일', '성명', '사번', '닉네임', '조직(ETC/OTC)', '구분', '조직지점', '근무지점', '영업소', '직위', '직책', '초기비밀번호'];
 function loadXLSX() {
   if (window.XLSX) return Promise.resolve(window.XLSX);
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
@@ -2491,15 +2533,15 @@ function headKey(h) {
   if (t.includes('비밀번호') || t.includes('password')) return 'password';
   if (t.includes('닉네임') || t === 'nickname') return 'nickname';
   if (t === '조직' || t === 'org' || t === 'etc/otc' || t === '커뮤니티') return 'org';
-  const k = { 성명: 'real_name', 이름: 'real_name', 사번: 'emp_no', 구분: 'category', 조직지점: 'org_branch', 근무지점: 'work_branch', 영업소: 'sales_office', 직위: 'position', 직책: 'duty' }[t] || null;
-  return k && MEMBER_FIELDS.some(f => f[0] === k) ? k : null;   // MEMBER_LITE면 성명 외 항목은 읽지 않음
+  const k = { 성명: 'real_name', 이름: 'real_name', 사번: 'emp_no', 구분: 'category', 조직지점: 'org_branch', 부서명: 'org_branch', 부서: 'org_branch', 근무지점: 'work_branch', 지점명: 'work_branch', 지점: 'work_branch', 영업소: 'sales_office', 직위: 'position', 직책: 'duty' }[t] || null;
+  return k && MEMBER_FIELDS.some(f => f[0] === k) ? k : null;   // MEMBER_LITE면 성명·부서명·지점명·직책 외 항목은 읽지 않음
 }
 async function xlsTemplate() {
   try {
     const X = await loadXLSX(), wb = X.utils.book_new();
     const ws = X.utils.aoa_to_sheet([XLS_HEAD]); ws['!cols'] = XLS_HEAD.map((h, i) => ({ wch: i === 0 ? 28 : 13 }));
     X.utils.book_append_sheet(wb, ws, '회원명단');
-    const g = MEMBER_LITE ? X.utils.aoa_to_sheet([['작성 방법'], ['1. [회원명단] 시트 2행부터 한 줄에 한 명씩 입력합니다.'], ['2. 이메일(@yuhan.co.kr)·성명·초기비밀번호는 필수입니다. (첫 로그인 시 본인이 비밀번호 변경)'], ['3. 닉네임(선택): 2~8자, 다른 회원과 겹치면 자동 생성됩니다. 비우면 자동 생성.'], ['4. 조직: ETC 또는 OTC (비우면 ETC). 그 회원은 자기 조직 커뮤니티만 볼 수 있어요.'], ['5. 이미 등록된 이메일은 성명·닉네임·조직만 수정됩니다.'], [], ['예시'], XLS_HEAD, ['hong.gildong@yuhan.co.kr', '홍길동', '든든한수달27', 'ETC', '초기비번입력']])
+    const g = MEMBER_LITE ? X.utils.aoa_to_sheet([['작성 방법'], ['1. [회원명단] 시트 2행부터 한 줄에 한 명씩 입력합니다.'], ['2. 이메일(@yuhan.co.kr)·성명·초기비밀번호는 필수입니다. (첫 로그인 시 본인이 비밀번호 변경)'], ['3. 닉네임(선택): 2~8자, 다른 회원과 겹치면 자동 생성됩니다. 비우면 자동 생성.'], ['4. 조직: ETC 또는 OTC (비우면 ETC). 그 회원은 자기 조직 커뮤니티만 볼 수 있어요.'], ['5. 부서명·지점명·직책(선택): 최고관리자만 볼 수 있어요.'], ['6. 이미 등록된 이메일은 성명·부서명·지점명·직책·닉네임·조직이 수정됩니다. (빈 칸은 기존 값 유지)'], [], ['예시'], XLS_HEAD, ['hong.gildong@yuhan.co.kr', '홍길동', '영업1부', '강남지점', '팀장', '든든한수달27', 'ETC', '초기비번입력']])
       : X.utils.aoa_to_sheet([['작성 방법'], ['1. [회원명단] 시트 2행부터 한 줄에 한 명씩 입력합니다.'], ['2. 이메일(@yuhan.co.kr)과 성명은 필수, 사번은 초기 비밀번호로 쓰이므로 꼭 입력하세요.'], ['3. 초기비밀번호를 비워두면 사번이 초기 비밀번호가 됩니다. (첫 로그인 시 본인이 변경)'], ['3-1. 닉네임(선택): 다른 곳에서 쓰던 닉네임을 넣으면 그대로 이어서 씁니다. 2~8자, 다른 회원과 겹치면 자동 생성됩니다. 비우면 자동 생성.'], ['3-2. 조직: ETC 또는 OTC (비우면 ETC). 그 회원은 자기 조직 커뮤니티만 볼 수 있어요. 통합 회원·e_admin·o_admin은 관리자 콘솔에서 지정합니다.'], ['4. 이미 등록된 이메일은 세부정보만 수정됩니다. (조직 칸을 채우면 조직도 바뀝니다)'], ['5. 구분·조직지점·근무지점·영업소·직위·직책은 설문 대상 지정과 운영 통계에 쓰이며, 게시판에서는 최고관리자(admin)에게만 보입니다.'], [], ['예시'], XLS_HEAD, ['hong.gildong@yuhan.co.kr', '홍길동', '20150101', '든든한수달27', 'ETC', '영업', 'Clinic3부', '강남지점', '서초영업소', '과장', '팀원', '']]);
     g['!cols'] = [{ wch: 28 }, ...XLS_HEAD.slice(1).map(() => ({ wch: 13 }))];
     X.utils.book_append_sheet(wb, g, '작성방법');
@@ -2538,8 +2580,8 @@ async function xlsImport(file) {
   const nNew = chk.filter(r => r._kind === '신규').length, nUp = chk.filter(r => r._kind === '수정').length, nErr = chk.filter(r => r._kind === '오류').length;
   openModal(`<div class="modal-head"><h3>엑셀 일괄 등록 미리보기</h3><button class="icon-x" data-close>${I('x')}</button></div>
     <div class="modal-body"><p class="hint" style="margin:0 0 10px"><b>${esc(file.name)}</b> · 총 ${chk.length}명 — <b class="c-acc">신규 ${nNew}</b> · 수정 ${nUp} · <b style="color:var(--danger)">오류 ${nErr}</b> (오류 행은 건너뜁니다)</p>
-      <div class="tbl-wrap xprev" style="margin:0;max-height:46vh;overflow:auto;border:1px solid var(--border);border-radius:10px"><table><thead><tr><th>구분</th><th>이메일</th><th>성명</th>${MEMBER_LITE ? '' : '<th>사번</th>'}<th>닉네임</th><th>조직</th>${MEMBER_LITE ? '' : '<th>조직지점</th><th>근무지점</th><th>직위</th>'}<th>확인</th></tr></thead><tbody>
-      ${chk.slice(0, 300).map(r => `<tr><td><span class="pst ${r._kind === '신규' ? 'on' : r._kind === '오류' ? 'off' : 'wait'}" ${r._kind === '오류' ? 'style="color:var(--danger)"' : ''}>${r._kind}</span></td><td class="mono">${esc(r.email)}</td><td>${esc(r.real_name || '')}</td>${MEMBER_LITE ? '' : `<td class="mono">${esc(r.emp_no || '')}</td>`}<td class="b" ${r._nickBad ? 'style="color:var(--danger);text-decoration:line-through"' : ''}>${esc(r.nickname || '')}</td><td class="b">${esc(String(r.org || '').trim() ? (String(r.org).trim().toLowerCase() === 'otc' ? 'OTC' : 'ETC') : (r._kind === '신규' ? 'ETC' : '유지'))}</td>${MEMBER_LITE ? '' : `<td>${esc(r.org_branch || '')}</td><td>${esc(r.work_branch || '')}</td><td>${esc(r.position || '')}</td>`}<td class="dim" style="font-size:12px">${esc(r._msg)}</td></tr>`).join('')}
+      <div class="tbl-wrap xprev" style="margin:0;max-height:46vh;overflow:auto;border:1px solid var(--border);border-radius:10px"><table><thead><tr><th>구분</th><th>이메일</th><th>성명</th>${MEMBER_LITE ? '' : '<th>사번</th>'}<th>닉네임</th><th>조직</th>${MEMBER_LITE ? '<th>부서명</th><th>지점명</th><th>직책</th>' : '<th>조직지점</th><th>근무지점</th><th>직위</th>'}<th>확인</th></tr></thead><tbody>
+      ${chk.slice(0, 300).map(r => `<tr><td><span class="pst ${r._kind === '신규' ? 'on' : r._kind === '오류' ? 'off' : 'wait'}" ${r._kind === '오류' ? 'style="color:var(--danger)"' : ''}>${r._kind}</span></td><td class="mono">${esc(r.email)}</td><td>${esc(r.real_name || '')}</td>${MEMBER_LITE ? '' : `<td class="mono">${esc(r.emp_no || '')}</td>`}<td class="b" ${r._nickBad ? 'style="color:var(--danger);text-decoration:line-through"' : ''}>${esc(r.nickname || '')}</td><td class="b">${esc(String(r.org || '').trim() ? (String(r.org).trim().toLowerCase() === 'otc' ? 'OTC' : 'ETC') : (r._kind === '신규' ? 'ETC' : '유지'))}</td>${MEMBER_LITE ? `<td>${esc(r.org_branch || '')}</td><td>${esc(r.work_branch || '')}</td><td>${esc(r.duty || '')}</td>` : `<td>${esc(r.org_branch || '')}</td><td>${esc(r.work_branch || '')}</td><td>${esc(r.position || '')}</td>`}<td class="dim" style="font-size:12px">${esc(r._msg)}</td></tr>`).join('')}
       </tbody></table></div>${chk.length > 300 ? `<p class="hint">미리보기는 300명까지만 표시합니다.</p>` : ''}
       <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" class="ck" id="xreset"> 기존 회원(수정 대상)의 비밀번호도 ${MEMBER_LITE ? '초기비밀번호' : '사번/초기비밀번호'}로 초기화</label>
       <div id="xprog" class="hint"></div></div>

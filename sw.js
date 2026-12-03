@@ -1,7 +1,7 @@
-/* v2611221 · VOY™ 서비스워커 — 앱 설치 + 새 글 알림(웹 푸시) + 아이콘 배지
+/* v2612031 · VOY™ 서비스워커 — 앱 설치 + 새 글 알림(웹 푸시) + 아이콘 배지
    데이터는 캐시하지 않고 항상 최신으로 불러옵니다. */
 const META = 'voy-meta';
-const SW_VER = '2611221';
+const SW_VER = '2612031';
 async function getCount() { const c = await caches.open(META); const r = await c.match('/__badge'); return r ? +(await r.text()) || 0 : 0; }
 async function getMode() { try { const c = await caches.open(META); const r = await c.match('/__mode'); return r ? await r.text() : 'sound'; } catch (e) { return 'sound'; } }   // 'quiet' = 소리·진동 없이
 async function setCount(n) { const c = await caches.open(META); await c.put('/__badge', new Response(String(n))); }
@@ -26,7 +26,8 @@ self.addEventListener('push', e => {
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     wins.forEach(w => { try { w.postMessage({ type: 'voy-push', data: d }); } catch (er) {} });   // 앱 화면에 '알림 도착' 알림 (알림 점검 도우미용)
-    const visible = wins.some(w => w.visibilityState === 'visible');
+    // 지금 실제로 보고 있는(포커스된) VOY 창이 있을 때만 알림 생략 — PC는 창을 뒤에 깔아 둬도 'visible'로 잡혀 알림이 사라지던 문제 수정
+    const visible = wins.some(w => w.focused && w.visibilityState === 'visible' && w.url.startsWith(self.registration.scope));
     if (d.test) {   // 알림 점검용 테스트: 앱을 보고 있어도 항상 표시
       await self.registration.showNotification(d.title || '🔔 VOY™ 테스트', { body: d.body || '', icon: 'icons/voy-192.png', badge: 'icons/badge-bell.png', tag: 'voy-test-' + Date.now(), data: { url: d.url || './' } });
       return;
