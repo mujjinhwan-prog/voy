@@ -936,8 +936,8 @@ function safeUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^http
 function validLoginId(id) { return /^[a-z0-9._-]{3,20}$/.test(id); }
 function isAdminRole(r) { return r === 'admin' || r === 'super'; }
 /* ===== ETC · OTC 두 커뮤니티 =====
-   admin(최고관리자, role 'super') : ETC+OTC 모두 · 운영·실명 확인은 오직 admin만
-   통합 회원(cross=true)          : ETC+OTC 방을 오가며 보기·참여 (닉네임 본인 것)
+   admin(통합관리자, role 'super') : ETC+OTC 모두 · 운영·실명 확인은 오직 admin만
+   총괄자(cross=true)          : ETC+OTC 방을 오가며 보기·참여 (닉네임 본인 것)
    e_admin / o_admin              : ETC만 / OTC만 · 부서 대표 닉네임으로 참여 (운영 권한 없음)
    일반 회원(org='etc'|'otc')     : 자기 조직 방만
    시상·점수 집계 대상은 일반 회원뿐 */
@@ -951,11 +951,11 @@ function roomsOf(p) {
 }
 function awardEligible(u) { return !!u && u.role === 'user' && !u.cross_org; }
 function memberKind(u) { return !u ? '' : u.role === 'super' ? 'admin' : u.role === 'e_admin' ? 'e_admin' : u.role === 'o_admin' ? 'o_admin' : u.cross_org ? 'cross' : 'member'; }
-const KIND_LABEL = { admin: '최고관리자', e_admin: 'e_admin (ETC)', o_admin: 'o_admin (OTC)', cross: '통합 회원', member: '회원' };
+const KIND_LABEL = { admin: '통합관리자', e_admin: 'e_admin (ETC)', o_admin: 'o_admin (OTC)', cross: '총괄자', member: '회원' };
 const orgOf = x => (x && x.org === 'otc') ? 'otc' : 'etc';
 const orgsOf = x => (x && Array.isArray(x.orgs) && x.orgs.length) ? x.orgs : ['etc', 'otc'];
 const PERMS = [['posts', '게시글'], ['comments', '댓글'], ['rank', '순위·점수'], ['events', '이벤트'], ['popups', '팝업'], ['research', '리서치'], ['settings', '설정']];
-function hasPerm(pr, k) { return !!pr && (pr.role === 'super' || (k !== 'members' && pr.role === 'admin' && Array.isArray(pr.perms) && pr.perms.includes(k))); }   // 회원(실명) 관리는 최고관리자만
+function hasPerm(pr, k) { return !!pr && (pr.role === 'super' || (k !== 'members' && pr.role === 'admin' && Array.isArray(pr.perms) && pr.perms.includes(k))); }   // 회원(실명) 관리는 통합관리자만
 function surveyStatus(sv) {
   if (!sv || !sv.title || !(sv.questions || []).length) return 'draft';
   if (sv.manual_status === 'forceOpen') return 'open';
@@ -972,7 +972,7 @@ function fmtDT(iso) { if (!iso) return ''; const d = new Date(new Date(iso).getT
 // 전체 항목으로 되돌리려면 false로 바꾸면 됩니다. (DB 컬럼은 그대로 두고 화면·등록에서만 제외)
 const MEMBER_LITE = true;
 const MEMBER_FIELDS_ALL = [['real_name', '성명'], ['emp_no', '사번'], ['category', '구분'], ['org_branch', '조직지점'], ['work_branch', '근무지점'], ['sales_office', '영업소'], ['position', '직위'], ['duty', '직책']];
-// LITE에서도 부서명·지점명·직책은 받음 (최고관리자만 보는 정보) — 사번·구분·영업소·직위는 계속 미수집
+// LITE에서도 부서명·지점명·직책은 받음 (통합관리자만 보는 정보) — 사번·구분·영업소·직위는 계속 미수집
 const MEMBER_FIELDS_LITE = [['real_name', '성명'], ['org_branch', '부서명'], ['work_branch', '지점명'], ['duty', '직책']];
 const MEMBER_FIELDS = MEMBER_LITE ? MEMBER_FIELDS_LITE : MEMBER_FIELDS_ALL;
 
@@ -1130,7 +1130,7 @@ const Local = (() => {
       db.users.push(u); db.history.push({ id: db.history.length + 1, user_id: u.id, nickname: u.nickname, month_key: pm, created_at: u.created_at });
       return u;
     };
-    const admin = mkUser('admin', 'admin@voy-community.app', 'admin1234', ['최고관리자', '', '', '영업기획팀', '', '', '', ''], 'super', '영업기획팀');
+    const admin = mkUser('admin', 'admin@voy-community.app', 'admin1234', ['통합관리자', '', '', '영업기획팀', '', '', '', ''], 'super', '영업기획팀');
     const ea = mkUser('e_admin', 'e_admin@voy-community.app', 'demo1234', ['김기획', '20101234', '본사', '영업기획팀', '본사', '', '차장', ''], 'e_admin', 'e_admin', [], { org: 'etc' });
     const oa = mkUser('o_admin', 'o_admin@voy-community.app', 'demo1234', ['최기획', '20111234', '본사', '영업기획팀', '본사', '', '차장', ''], 'o_admin', 'o_admin', [], { org: 'otc' });
     const cx = mkUser('cross@yuhan.co.kr', 'cross@yuhan.co.kr', 'demo1234', ['정통합', '20090909', '본사', '영업기획팀', '본사', '', '부장', '팀장'], 'user', '영업기획팀장', [], { cross_org: true });
@@ -1155,7 +1155,7 @@ const Local = (() => {
       [mk, admin, 'o_notice', '[OTC] 11월 약국 프로모션 안내', 'OTC 커뮤니티 공지 예시입니다. ETC 회원에게는 보이지 않습니다.', 2, 0],
       [mk, o1, 'o_field', '약국장님이 먼저 찾는 진열 위치 팁', '계산대 옆 눈높이 진열로 바꾸고 나서 회전율이 확실히 올라갔습니다.', 3, 2],
       [mk, o2, 'o_new', '겨울 시즌 감기약 프로모션 반응 공유', '부산권은 종합감기약보다 목감기 쪽 문의가 훨씬 많았습니다.', 2, 1],
-      [mk, cx, 'o_now', '통합 회원이 OTC 방에 쓴 글 (예시)', '통합 회원은 ETC·OTC 방을 오가며 글을 쓸 수 있고, 시상에서는 제외됩니다.', 1, 1],
+      [mk, cx, 'o_now', '총괄자가 OTC 방에 쓴 글 (예시)', '총괄자는 ETC·OTC 방을 오가며 글을 쓸 수 있고, 시상에서는 제외됩니다.', 1, 1],
       [mk, oa, 'o_now', 'OTC 현장 의견을 모읍니다', 'o_admin(부서 대표 닉네임) 작성 예시입니다.', 1, 0]
     ];
     let day = 34;
@@ -1233,11 +1233,11 @@ const BOARD_RENAME = { 'MR Tool 추천': 'My MR Tool', '건의, 제안합니다'
 function boardFix(list) { (list || []).forEach(b => { const n = String(b.name || '').trim(); if (BOARD_RENAME[n]) b.name = BOARD_RENAME[n]; }); return list; }
 const API = {
   uid: null, profile: null, isLocal: LOCAL,
-  /* 지금 보고 있는 방(ETC/OTC) — 들어갈 수 있는 방이 둘인 사람(admin·통합 회원)만 바꿀 수 있음 */
+  /* 지금 보고 있는 방(ETC/OTC) — 들어갈 수 있는 방이 둘인 사람(admin·총괄자)만 바꿀 수 있음 */
   get room() { const rs = roomsOf(this.profile); let r = null; try { r = localStorage.getItem('voy_room'); } catch (e) {} return rs.includes(r) ? r : rs[0]; },
   setRoom(r) { if (!roomsOf(this.profile).includes(r)) return; try { localStorage.setItem('voy_room', r); } catch (e) {} },
   canSee(row) { return roomsOf(this.profile).includes(orgOf(row)); },
-  /* 데모 모드용: 실서비스 DB 뷰(posts_v/comments_v)와 똑같이 — 작성자 계정·소속은 최고관리자에게만, 나머지는 '내 글' 여부만 */
+  /* 데모 모드용: 실서비스 DB 뷰(posts_v/comments_v)와 똑같이 — 작성자 계정·소속은 통합관리자에게만, 나머지는 '내 글' 여부만 */
   _vis(row) {
     const sup = this.profile?.role === 'super', r = Local.clone(row);
     r.mine = row.user_id === this.uid;
@@ -1334,7 +1334,7 @@ const API = {
       else await sb.from('profiles').update({ last_seen: iso, last_menu: String(menu).slice(0, 40), last_menu_at: iso, ...(/^바로가기/.test(menu) ? { last_ql: String(menu).slice(0, 40), last_ql_at: iso } : {}) }).eq('id', this.uid);
     } catch (e) {}
   },
-  /* 마지막 읽은 글 · 마지막으로 본 피드 종류 기록 (관리자 콘솔 회원 관리에 표시, 최고관리자만 열람) */
+  /* 마지막 읽은 글 · 마지막으로 본 피드 종류 기록 (관리자 콘솔 회원 관리에 표시, 통합관리자만 열람) */
   _lastFeed: null,
   async touchRead(p) {
     if (!this.uid || !p || !p.id) return; const iso = new Date().toISOString();
@@ -1451,7 +1451,7 @@ const API = {
   /* 📦 이전 VOY 글 옮겨 담기 (admin 전용) */
   async archivePost({ board_id, nick, date, title, body, images, link }) {
     if (!LOCAL) return must(await sb.rpc('admin_archive_post', { board_: board_id, nick, at_: date, title_: title, body_: body || '', images_: images || [], link_: link || null }));
-    if (this.profile?.role !== 'super') throw new Error('이전 글 가져오기는 최고관리자만 할 수 있습니다');
+    if (this.profile?.role !== 'super') throw new Error('이전 글 가져오기는 통합관리자만 할 수 있습니다');
     const db = Local.db, b = db.boards.find(x => x.id === board_id), at = new Date(date + 'T09:00:00+09:00').toISOString();
     const p = { id: ++db.seq.post, org: orgOf(b) || this.room, user_id: null, board_id, title, body: body || '', link_url: link || null, images: images || [], pdf: null, is_pinned: false,
       month_key: date.slice(2, 4) + date.slice(5, 7), month_seq: null, author_nickname: nick, author_dept: null, author_role: 'archive', like_count: 0, dislike_count: 0, comment_count: 0, created_at: at, updated_at: at };
@@ -1528,7 +1528,7 @@ const API = {
     return out;
   },
 
-  /* ---------- 좋아요 (1인 1회 · 최고관리자는 누를 때마다 +1) ---------- */
+  /* ---------- 좋아요 (1인 1회 · 통합관리자는 누를 때마다 +1) ---------- */
   async myReactions(postIds) {
     const ids = [].concat(postIds).map(Number); const map = {}; if (!ids.length) return map;
     if (LOCAL) { Local.db.reactions.filter(r => r.user_id === this.uid && ids.includes(r.post_id)).forEach(r => map[r.post_id] = 'like'); return map; }
@@ -1633,7 +1633,7 @@ const API = {
   async adminUpdateProfile(id, patch) {
     if (LOCAL) {
       const u = Local.db.users.find(x => x.id === id), sup = this.profile?.role === 'super';
-      if (!sup && isAdminRole(u.role) && id !== this.uid) throw new Error('관리자 계정은 최고관리자만 수정할 수 있습니다');
+      if (!sup && isAdminRole(u.role) && id !== this.uid) throw new Error('관리자 계정은 통합관리자만 수정할 수 있습니다');
       if (!sup) { delete patch.role; delete patch.perms; delete patch.cross_org; delete patch.org; }
       if (u.role === 'super') { delete patch.role; delete patch.cross_org; }
       if (patch.role && !['user', 'e_admin', 'o_admin'].includes(patch.role)) delete patch.role;
@@ -1650,7 +1650,7 @@ const API = {
   },
   async adminDeleteUser(id) {
     if (id === this.uid) throw new Error('본인 계정은 삭제할 수 없습니다');
-    if (LOCAL && Local.db.users.find(u => u.id === id)?.role === 'super') throw new Error('최고관리자 계정은 삭제할 수 없습니다');
+    if (LOCAL && Local.db.users.find(u => u.id === id)?.role === 'super') throw new Error('통합관리자 계정은 삭제할 수 없습니다');
     if (LOCAL) {
       const db = Local.db; db.users = db.users.filter(u => u.id !== id);
       db.posts.forEach(p => { if (p.user_id === id) p.user_id = null; }); db.comments.forEach(c => { if (c.user_id === id) c.user_id = null; });
@@ -1739,7 +1739,7 @@ const API = {
     if (!validLoginId(login)) throw new Error('아이디는 영문 소문자·숫자·._- 3~20자');
     if (String(pw || '').length < 6) throw new Error('비밀번호는 6자 이상이어야 합니다');
     if (!LOCAL) { must(await sb.rpc('admin_create_admin', { p_login: login, p_password: pw, p_details: details, p_perms: perms })); return; }
-    const db = Local.db; if (this.profile?.role !== 'super') throw new Error('최고관리자만 관리자 계정을 추가할 수 있습니다');
+    const db = Local.db; if (this.profile?.role !== 'super') throw new Error('통합관리자만 관리자 계정을 추가할 수 있습니다');
     if (db.users.some(u => u.login_id === login)) throw new Error('이미 있는 아이디입니다');
     const u = { id: Local.uuid(), login_id: login, email: `${login}@${EMAIL_DOMAIN}`, pw: Local.hash(pw), role: 'admin', perms: perms || [], must_change_pw: false, status: 'active',
       nickname: Local.uniqueNick(), nickname_month: null, created_at: new Date().toISOString(), last_seen: null, ...details };
@@ -1784,11 +1784,11 @@ const API = {
     const db = Local.db, w = db.settings.score || { like: 1, comment: 2 }, g = {};
     const users = {}; db.users.forEach(u => users[u.id] = u);
     const row = uid => g[uid] = g[uid] || { uid, posts: 0, comments_written: 0, likes: 0, comments_received: 0 };
-    const adm = new Set(db.users.filter(u => !awardEligible(u)).map(u => u.id)), room = this.room;   // 운영진·통합 회원의 댓글은 점수에서 제외
+    const adm = new Set(db.users.filter(u => !awardEligible(u)).map(u => u.id)), room = this.room;   // 운영진·총괄자의 댓글은 점수에서 제외
     const kday = t => new Date(new Date(t).getTime() + 9 * 3600e3).toISOString().slice(0, 10), pday = {};
     db.posts.filter(p => orgOf(p) === room && p.month_key === mk && p.user_id && p.author_role !== 'admin').forEach(p => { const o = row(p.user_id); o.posts_raw = (o.posts_raw || 0) + 1;
       const dk = p.user_id + kday(p.created_at); pday[dk] = (pday[dk] || 0) + 1; if (pday[dk] <= 3) o.posts++;   // 📣 하루 최대 3개 인정
-      // 인기 Voice: 본인 제외 좋아요(관리자 포함, 최고관리자는 누른 횟수만큼) + 본인·관리자 제외 다른 회원 댓글(한 글에 같은 사람은 1번)
+      // 인기 Voice: 본인 제외 좋아요(관리자 포함, 통합관리자는 누른 횟수만큼) + 본인·관리자 제외 다른 회원 댓글(한 글에 같은 사람은 1번)
       o.likes += db.reactions.filter(r => r.post_id === p.id && r.type === 'like' && r.user_id !== p.user_id).reduce((a, r) => a + (r.qty || 1), 0);
       o.comments_received += new Set(db.comments.filter(c => c.post_id === p.id && c.user_id && c.user_id !== p.user_id && !adm.has(c.user_id)).map(c => c.user_id)).size; });
     const roomPosts = new Set(db.posts.filter(p => orgOf(p) === room).map(p => p.id));
@@ -1842,7 +1842,7 @@ const API = {
   _rvOpen(r) { const t = Date.now(); return r.status === 'open' && t >= Date.parse(r.starts_at) && t <= Date.parse(r.ends_at); },
   async reviewStart({ mk, title, memo, ends_at, post_ids, judge_ids }) {
     if (!LOCAL) return must(await sb.rpc('review_admin_start', { org_: this.room, mk, title_: title, memo_: memo || '', ends_: ends_at, post_ids, judge_ids }));
-    if (this.profile?.role !== 'super') throw new Error('심사는 최고관리자만 시작할 수 있습니다');
+    if (this.profile?.role !== 'super') throw new Error('심사는 통합관리자만 시작할 수 있습니다');
     if (!post_ids.length) throw new Error('심사할 Voice를 1개 이상 선택하세요'); if (!judge_ids.length) throw new Error('심사자를 1명 이상 지정하세요');
     if (Date.parse(ends_at) <= Date.now()) throw new Error('마감 일시는 지금 이후여야 합니다');
     const R = this._rv(), db = Local.db, now = new Date().toISOString();
@@ -1993,7 +1993,7 @@ const API = {
     if (LOCAL) { const db = Local.db; db.surveyResponses.push({ id: Math.max(0, ...db.surveyResponses.map(r => r.id)) + 1, survey_id: sid, user_id: null, via: 'admin', answers, submitted_at: new Date().toISOString() }); Local.save(); return; }
     must(await sb.rpc('admin_add_survey_response', { sid, answers_: answers }));
   },
-  async adminSurveyWho(sid) {   // 응답자: 닉네임(리서치 권한자) · 실명/사번/소속(최고관리자만)
+  async adminSurveyWho(sid) {   // 응답자: 닉네임(리서치 권한자) · 실명/사번/소속(통합관리자만)
     if (LOCAL) { const sup = this.profile?.role === 'super';
       return (Local.db.surveyResponses || []).filter(r => r.survey_id === sid).map(r => { const u = r.user_id ? Local.db.users.find(x => x.id === r.user_id) || {} : null;
         return { id: r.id, via: r.via || (r.user_id ? 'member' : 'admin'), nickname: u ? u.nickname || '탈퇴회원' : null, real_name: sup && u ? u.real_name : null, emp_no: sup && u ? u.emp_no : null, dept: sup && u ? [u.org_branch, u.work_branch].filter(Boolean).join(' ') : null }; }); }
@@ -2646,7 +2646,7 @@ function route() {
 }
 const go = h => { if (location.hash === h) route(); else location.hash = h; };
 
-/* ETC ⇄ OTC 방 전환 — 두 방에 들어갈 수 있는 사람(admin·통합 회원)에게만 보임 */
+/* ETC ⇄ OTC 방 전환 — 두 방에 들어갈 수 있는 사람(admin·총괄자)에게만 보임 */
 function roomSwitchHTML() {
   const rs = roomsOf(S.me); if (rs.length < 2) return '';
   const cur = API.room;
@@ -2684,14 +2684,14 @@ function shell(inner, tab, fab = true) {
     </nav></div>`;
 }
 
-/* 소속 표시: 모든 글(관리자 글 포함)의 소속은 최고관리자(admin) 화면에만 — 서버도 다른 사람에게는 값을 보내지 않음 */
+/* 소속 표시: 모든 글(관리자 글 포함)의 소속은 통합관리자(admin) 화면에만 — 서버도 다른 사람에게는 값을 보내지 않음 */
 function deptHTML(x) {
   if (!S.me || S.me.role !== 'super') return '';
   if (x.author_role === 'archive') return '';
   if (x.author_role === 'admin') return '<span class="dept">관리팀</span>';
   if (!x.author_dept) return '';
   const short = String(x.author_dept).trim().split(/\s+/).map(w => w.replace(/(.{2,})지점$/, '$1')).join(' ');   // Clinic1부 서부지점 → Clinic1부 서부
-  return `<small class="dept-sa" title="최고관리자에게만 보이는 소속 · ${esc(x.author_dept)}">${esc(short)}</small>`;
+  return `<small class="dept-sa" title="통합관리자에게만 보이는 소속 · ${esc(x.author_dept)}">${esc(short)}</small>`;
 }
 /* ---------------- 카드 ---------------- */
 function cardHTML(p) {
@@ -3185,7 +3185,7 @@ function viewPrivacy() {
       <h4>4. 익명성 보장</h4><p>VOY는 익명 커뮤니티로서 다음과 같은 익명성 보장 정책을 운영합니다.</p>
       ${li(['게시글·댓글에는 이름·사번·소속이 아닌 <b>닉네임</b>만 표시됩니다.', '닉네임은 한 달에 1번 본인이 바꿀 수 있으며, 변경 기회는 매월 1일 다시 생깁니다.',
         '다른 회원과 일반 관리자는 게시글·댓글 작성자의 실제 신원을 <b>확인할 수 없습니다</b>. (서버에서 작성자 정보를 아예 보내지 않도록 막혀 있습니다)',
-        '단, 가이드라인 위반 대응·이벤트 당첨자 안내 등 운영상 꼭 필요한 경우에 한해 <b>최고관리자 1인</b>만 작성자를 확인할 수 있으며, 이 정보는 다른 목적으로 이용하거나 공개하지 않습니다.'])}
+        '단, 가이드라인 위반 대응·이벤트 당첨자 안내 등 운영상 꼭 필요한 경우에 한해 <b>통합관리자 1인</b>만 작성자를 확인할 수 있으며, 이 정보는 다른 목적으로 이용하거나 공개하지 않습니다.'])}
       <h4>5. 제3자 제공</h4><p>VOY는 수집된 개인정보를 외부 제3자에게 제공하지 않습니다. 다만, 법령에 의한 요청이 있는 경우 관련 법률에 따라 제공될 수 있습니다. 서비스 운영을 위해 데이터는 클라우드 데이터베이스(Supabase)에 암호화된 연결로 저장됩니다.</p>
       <h4>6. 문의</h4><p>개인정보 처리방침에 대한 문의사항은 VOY 관리자(영업기획팀)에게 문의해 주시기 바랍니다.</p>
     </section></div>`, 'me', false);
@@ -3814,7 +3814,7 @@ async function pwRender() {
     if (ok === true) h += `<div class="pw-done">✅ 모든 점검 완료 — 새 글이 올라오면 이 기기로 알림이 와요.<br><small>· 알림을 받을 다른 기기(PC·휴대폰)에서도 각각 한 번씩 켜 주세요.<br>· <b>내가 쓴 글은 나에게 알림이 오지 않아요</b> (다른 사람 글만).<br>· VOY™ 화면을 보고 있는 동안에는 알림 대신 피드에 바로 보여요.</small></div>`;
   } else h += step(6, null, '서버 → 기기 실제 알림 테스트', '');
   h += `<details class="pw-more"><summary>기기·브라우저별 자세한 설정 방법</summary><p class="hint">${esc(pushEnvName())} 기준으로 열려요.</p><button type="button" class="btn sm" data-act="push-help">설정 방법 열기</button></details>
-    <p class="hint pw-diag">점검: ${esc(pushEnvName())} · 권한 ${st.perm === 'granted' ? '허용' : st.perm === 'denied' ? '차단' : st.perm === 'x' ? '미지원' : '미설정'} · 서비스워커 ${st.reg ? '정상' : '없음'} · 연결 ${st.sub ? '있음' : '없음'} · 기록 ${st.flag ? '켜짐' : '없음'}${PW.serverInfo ? ` · 서버등록 ${PW.serverInfo.subs}대` : ''} · v261203.1014</p>`;
+    <p class="hint pw-diag">점검: ${esc(pushEnvName())} · 권한 ${st.perm === 'granted' ? '허용' : st.perm === 'denied' ? '차단' : st.perm === 'x' ? '미지원' : '미설정'} · 서비스워커 ${st.reg ? '정상' : '없음'} · 연결 ${st.sub ? '있음' : '없음'} · 기록 ${st.flag ? '켜짐' : '없음'}${PW.serverInfo ? ` · 서버등록 ${PW.serverInfo.subs}대` : ''} · v261203.1102</p>`;
   box.innerHTML = `<p class="hint" style="margin:0 0 10px">위에서부터 하나씩 확인해요. <b>!</b> 표시된 단계의 버튼을 누르면 다음으로 넘어가요.</p>` + h;
 }
 async function pwAct(act, t) {
@@ -3848,7 +3848,7 @@ async function pushDiag(extra) {
   const el = document.getElementById('pushDiag'); if (!el || !pushSupported()) return;
   let reg = null, sub = null; try { reg = await swReg(); sub = reg && await reg.pushManager.getSubscription(); } catch (e) {}
   let flag = ''; try { flag = localStorage.getItem(PUSH_FLAG) || ''; } catch (e) {}
-  el.textContent = (extra ? extra + ' · ' : '') + `점검: ${pushEnvName()} · 권한 ${Notification.permission === 'granted' ? '허용' : Notification.permission === 'denied' ? '차단' : '미설정'} · 서비스워커 ${reg ? '정상' : '없음'} · 기기 연결 ${sub ? '있음' : '없음'} · 기록 ${flag === '1' ? '켜짐' : '없음'} · v261203.1014`;
+  el.textContent = (extra ? extra + ' · ' : '') + `점검: ${pushEnvName()} · 권한 ${Notification.permission === 'granted' ? '허용' : Notification.permission === 'denied' ? '차단' : '미설정'} · 서비스워커 ${reg ? '정상' : '없음'} · 기기 연결 ${sub ? '있음' : '없음'} · 기록 ${flag === '1' ? '켜짐' : '없음'} · v261203.1102`;
 }
 function sameKey(sub) {
   try { const k = sub.options && sub.options.applicationServerKey; if (!k) return true;
@@ -4007,7 +4007,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261203.1014" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261203.1102" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -4036,9 +4036,9 @@ async function renderAuth() {
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
       <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.' : '<span class="must-warn">⚠ 지금은 브라우저 화면이에요. <b>위에서 VOY™ 앱을 설치</b>한 뒤<br>설치된 아이콘으로 열어야 알림을 받을 수 있어요.</span>') + '<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261203.1014" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261203.1102" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
-    ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 통합 회원 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
+    ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 총괄자 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
   Inst.auto();
   const aid = document.getElementById('aid'), suf = document.getElementById('aidSuf');

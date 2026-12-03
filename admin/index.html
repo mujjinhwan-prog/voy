@@ -751,8 +751,8 @@ function safeUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^http
 function validLoginId(id) { return /^[a-z0-9._-]{3,20}$/.test(id); }
 function isAdminRole(r) { return r === 'admin' || r === 'super'; }
 /* ===== ETC · OTC 두 커뮤니티 =====
-   admin(최고관리자, role 'super') : ETC+OTC 모두 · 운영·실명 확인은 오직 admin만
-   통합 회원(cross=true)          : ETC+OTC 방을 오가며 보기·참여 (닉네임 본인 것)
+   admin(통합관리자, role 'super') : ETC+OTC 모두 · 운영·실명 확인은 오직 admin만
+   총괄자(cross=true)          : ETC+OTC 방을 오가며 보기·참여 (닉네임 본인 것)
    e_admin / o_admin              : ETC만 / OTC만 · 부서 대표 닉네임으로 참여 (운영 권한 없음)
    일반 회원(org='etc'|'otc')     : 자기 조직 방만
    시상·점수 집계 대상은 일반 회원뿐 */
@@ -766,11 +766,11 @@ function roomsOf(p) {
 }
 function awardEligible(u) { return !!u && u.role === 'user' && !u.cross_org; }
 function memberKind(u) { return !u ? '' : u.role === 'super' ? 'admin' : u.role === 'e_admin' ? 'e_admin' : u.role === 'o_admin' ? 'o_admin' : u.cross_org ? 'cross' : 'member'; }
-const KIND_LABEL = { admin: '최고관리자', e_admin: 'e_admin (ETC)', o_admin: 'o_admin (OTC)', cross: '통합 회원', member: '회원' };
+const KIND_LABEL = { admin: '통합관리자', e_admin: 'e_admin (ETC)', o_admin: 'o_admin (OTC)', cross: '총괄자', member: '회원' };
 const orgOf = x => (x && x.org === 'otc') ? 'otc' : 'etc';
 const orgsOf = x => (x && Array.isArray(x.orgs) && x.orgs.length) ? x.orgs : ['etc', 'otc'];
 const PERMS = [['posts', '게시글'], ['comments', '댓글'], ['rank', '순위·점수'], ['events', '이벤트'], ['popups', '팝업'], ['research', '리서치'], ['settings', '설정']];
-function hasPerm(pr, k) { return !!pr && (pr.role === 'super' || (k !== 'members' && pr.role === 'admin' && Array.isArray(pr.perms) && pr.perms.includes(k))); }   // 회원(실명) 관리는 최고관리자만
+function hasPerm(pr, k) { return !!pr && (pr.role === 'super' || (k !== 'members' && pr.role === 'admin' && Array.isArray(pr.perms) && pr.perms.includes(k))); }   // 회원(실명) 관리는 통합관리자만
 function surveyStatus(sv) {
   if (!sv || !sv.title || !(sv.questions || []).length) return 'draft';
   if (sv.manual_status === 'forceOpen') return 'open';
@@ -787,7 +787,7 @@ function fmtDT(iso) { if (!iso) return ''; const d = new Date(new Date(iso).getT
 // 전체 항목으로 되돌리려면 false로 바꾸면 됩니다. (DB 컬럼은 그대로 두고 화면·등록에서만 제외)
 const MEMBER_LITE = true;
 const MEMBER_FIELDS_ALL = [['real_name', '성명'], ['emp_no', '사번'], ['category', '구분'], ['org_branch', '조직지점'], ['work_branch', '근무지점'], ['sales_office', '영업소'], ['position', '직위'], ['duty', '직책']];
-// LITE에서도 부서명·지점명·직책은 받음 (최고관리자만 보는 정보) — 사번·구분·영업소·직위는 계속 미수집
+// LITE에서도 부서명·지점명·직책은 받음 (통합관리자만 보는 정보) — 사번·구분·영업소·직위는 계속 미수집
 const MEMBER_FIELDS_LITE = [['real_name', '성명'], ['org_branch', '부서명'], ['work_branch', '지점명'], ['duty', '직책']];
 const MEMBER_FIELDS = MEMBER_LITE ? MEMBER_FIELDS_LITE : MEMBER_FIELDS_ALL;
 
@@ -945,7 +945,7 @@ const Local = (() => {
       db.users.push(u); db.history.push({ id: db.history.length + 1, user_id: u.id, nickname: u.nickname, month_key: pm, created_at: u.created_at });
       return u;
     };
-    const admin = mkUser('admin', 'admin@voy-community.app', 'admin1234', ['최고관리자', '', '', '영업기획팀', '', '', '', ''], 'super', '영업기획팀');
+    const admin = mkUser('admin', 'admin@voy-community.app', 'admin1234', ['통합관리자', '', '', '영업기획팀', '', '', '', ''], 'super', '영업기획팀');
     const ea = mkUser('e_admin', 'e_admin@voy-community.app', 'demo1234', ['김기획', '20101234', '본사', '영업기획팀', '본사', '', '차장', ''], 'e_admin', 'e_admin', [], { org: 'etc' });
     const oa = mkUser('o_admin', 'o_admin@voy-community.app', 'demo1234', ['최기획', '20111234', '본사', '영업기획팀', '본사', '', '차장', ''], 'o_admin', 'o_admin', [], { org: 'otc' });
     const cx = mkUser('cross@yuhan.co.kr', 'cross@yuhan.co.kr', 'demo1234', ['정통합', '20090909', '본사', '영업기획팀', '본사', '', '부장', '팀장'], 'user', '영업기획팀장', [], { cross_org: true });
@@ -970,7 +970,7 @@ const Local = (() => {
       [mk, admin, 'o_notice', '[OTC] 11월 약국 프로모션 안내', 'OTC 커뮤니티 공지 예시입니다. ETC 회원에게는 보이지 않습니다.', 2, 0],
       [mk, o1, 'o_field', '약국장님이 먼저 찾는 진열 위치 팁', '계산대 옆 눈높이 진열로 바꾸고 나서 회전율이 확실히 올라갔습니다.', 3, 2],
       [mk, o2, 'o_new', '겨울 시즌 감기약 프로모션 반응 공유', '부산권은 종합감기약보다 목감기 쪽 문의가 훨씬 많았습니다.', 2, 1],
-      [mk, cx, 'o_now', '통합 회원이 OTC 방에 쓴 글 (예시)', '통합 회원은 ETC·OTC 방을 오가며 글을 쓸 수 있고, 시상에서는 제외됩니다.', 1, 1],
+      [mk, cx, 'o_now', '총괄자가 OTC 방에 쓴 글 (예시)', '총괄자는 ETC·OTC 방을 오가며 글을 쓸 수 있고, 시상에서는 제외됩니다.', 1, 1],
       [mk, oa, 'o_now', 'OTC 현장 의견을 모읍니다', 'o_admin(부서 대표 닉네임) 작성 예시입니다.', 1, 0]
     ];
     let day = 34;
@@ -1048,11 +1048,11 @@ const BOARD_RENAME = { 'MR Tool 추천': 'My MR Tool', '건의, 제안합니다'
 function boardFix(list) { (list || []).forEach(b => { const n = String(b.name || '').trim(); if (BOARD_RENAME[n]) b.name = BOARD_RENAME[n]; }); return list; }
 const API = {
   uid: null, profile: null, isLocal: LOCAL,
-  /* 지금 보고 있는 방(ETC/OTC) — 들어갈 수 있는 방이 둘인 사람(admin·통합 회원)만 바꿀 수 있음 */
+  /* 지금 보고 있는 방(ETC/OTC) — 들어갈 수 있는 방이 둘인 사람(admin·총괄자)만 바꿀 수 있음 */
   get room() { const rs = roomsOf(this.profile); let r = null; try { r = localStorage.getItem('voy_room'); } catch (e) {} return rs.includes(r) ? r : rs[0]; },
   setRoom(r) { if (!roomsOf(this.profile).includes(r)) return; try { localStorage.setItem('voy_room', r); } catch (e) {} },
   canSee(row) { return roomsOf(this.profile).includes(orgOf(row)); },
-  /* 데모 모드용: 실서비스 DB 뷰(posts_v/comments_v)와 똑같이 — 작성자 계정·소속은 최고관리자에게만, 나머지는 '내 글' 여부만 */
+  /* 데모 모드용: 실서비스 DB 뷰(posts_v/comments_v)와 똑같이 — 작성자 계정·소속은 통합관리자에게만, 나머지는 '내 글' 여부만 */
   _vis(row) {
     const sup = this.profile?.role === 'super', r = Local.clone(row);
     r.mine = row.user_id === this.uid;
@@ -1149,7 +1149,7 @@ const API = {
       else await sb.from('profiles').update({ last_seen: iso, last_menu: String(menu).slice(0, 40), last_menu_at: iso, ...(/^바로가기/.test(menu) ? { last_ql: String(menu).slice(0, 40), last_ql_at: iso } : {}) }).eq('id', this.uid);
     } catch (e) {}
   },
-  /* 마지막 읽은 글 · 마지막으로 본 피드 종류 기록 (관리자 콘솔 회원 관리에 표시, 최고관리자만 열람) */
+  /* 마지막 읽은 글 · 마지막으로 본 피드 종류 기록 (관리자 콘솔 회원 관리에 표시, 통합관리자만 열람) */
   _lastFeed: null,
   async touchRead(p) {
     if (!this.uid || !p || !p.id) return; const iso = new Date().toISOString();
@@ -1266,7 +1266,7 @@ const API = {
   /* 📦 이전 VOY 글 옮겨 담기 (admin 전용) */
   async archivePost({ board_id, nick, date, title, body, images, link }) {
     if (!LOCAL) return must(await sb.rpc('admin_archive_post', { board_: board_id, nick, at_: date, title_: title, body_: body || '', images_: images || [], link_: link || null }));
-    if (this.profile?.role !== 'super') throw new Error('이전 글 가져오기는 최고관리자만 할 수 있습니다');
+    if (this.profile?.role !== 'super') throw new Error('이전 글 가져오기는 통합관리자만 할 수 있습니다');
     const db = Local.db, b = db.boards.find(x => x.id === board_id), at = new Date(date + 'T09:00:00+09:00').toISOString();
     const p = { id: ++db.seq.post, org: orgOf(b) || this.room, user_id: null, board_id, title, body: body || '', link_url: link || null, images: images || [], pdf: null, is_pinned: false,
       month_key: date.slice(2, 4) + date.slice(5, 7), month_seq: null, author_nickname: nick, author_dept: null, author_role: 'archive', like_count: 0, dislike_count: 0, comment_count: 0, created_at: at, updated_at: at };
@@ -1343,7 +1343,7 @@ const API = {
     return out;
   },
 
-  /* ---------- 좋아요 (1인 1회 · 최고관리자는 누를 때마다 +1) ---------- */
+  /* ---------- 좋아요 (1인 1회 · 통합관리자는 누를 때마다 +1) ---------- */
   async myReactions(postIds) {
     const ids = [].concat(postIds).map(Number); const map = {}; if (!ids.length) return map;
     if (LOCAL) { Local.db.reactions.filter(r => r.user_id === this.uid && ids.includes(r.post_id)).forEach(r => map[r.post_id] = 'like'); return map; }
@@ -1448,7 +1448,7 @@ const API = {
   async adminUpdateProfile(id, patch) {
     if (LOCAL) {
       const u = Local.db.users.find(x => x.id === id), sup = this.profile?.role === 'super';
-      if (!sup && isAdminRole(u.role) && id !== this.uid) throw new Error('관리자 계정은 최고관리자만 수정할 수 있습니다');
+      if (!sup && isAdminRole(u.role) && id !== this.uid) throw new Error('관리자 계정은 통합관리자만 수정할 수 있습니다');
       if (!sup) { delete patch.role; delete patch.perms; delete patch.cross_org; delete patch.org; }
       if (u.role === 'super') { delete patch.role; delete patch.cross_org; }
       if (patch.role && !['user', 'e_admin', 'o_admin'].includes(patch.role)) delete patch.role;
@@ -1465,7 +1465,7 @@ const API = {
   },
   async adminDeleteUser(id) {
     if (id === this.uid) throw new Error('본인 계정은 삭제할 수 없습니다');
-    if (LOCAL && Local.db.users.find(u => u.id === id)?.role === 'super') throw new Error('최고관리자 계정은 삭제할 수 없습니다');
+    if (LOCAL && Local.db.users.find(u => u.id === id)?.role === 'super') throw new Error('통합관리자 계정은 삭제할 수 없습니다');
     if (LOCAL) {
       const db = Local.db; db.users = db.users.filter(u => u.id !== id);
       db.posts.forEach(p => { if (p.user_id === id) p.user_id = null; }); db.comments.forEach(c => { if (c.user_id === id) c.user_id = null; });
@@ -1554,7 +1554,7 @@ const API = {
     if (!validLoginId(login)) throw new Error('아이디는 영문 소문자·숫자·._- 3~20자');
     if (String(pw || '').length < 6) throw new Error('비밀번호는 6자 이상이어야 합니다');
     if (!LOCAL) { must(await sb.rpc('admin_create_admin', { p_login: login, p_password: pw, p_details: details, p_perms: perms })); return; }
-    const db = Local.db; if (this.profile?.role !== 'super') throw new Error('최고관리자만 관리자 계정을 추가할 수 있습니다');
+    const db = Local.db; if (this.profile?.role !== 'super') throw new Error('통합관리자만 관리자 계정을 추가할 수 있습니다');
     if (db.users.some(u => u.login_id === login)) throw new Error('이미 있는 아이디입니다');
     const u = { id: Local.uuid(), login_id: login, email: `${login}@${EMAIL_DOMAIN}`, pw: Local.hash(pw), role: 'admin', perms: perms || [], must_change_pw: false, status: 'active',
       nickname: Local.uniqueNick(), nickname_month: null, created_at: new Date().toISOString(), last_seen: null, ...details };
@@ -1599,11 +1599,11 @@ const API = {
     const db = Local.db, w = db.settings.score || { like: 1, comment: 2 }, g = {};
     const users = {}; db.users.forEach(u => users[u.id] = u);
     const row = uid => g[uid] = g[uid] || { uid, posts: 0, comments_written: 0, likes: 0, comments_received: 0 };
-    const adm = new Set(db.users.filter(u => !awardEligible(u)).map(u => u.id)), room = this.room;   // 운영진·통합 회원의 댓글은 점수에서 제외
+    const adm = new Set(db.users.filter(u => !awardEligible(u)).map(u => u.id)), room = this.room;   // 운영진·총괄자의 댓글은 점수에서 제외
     const kday = t => new Date(new Date(t).getTime() + 9 * 3600e3).toISOString().slice(0, 10), pday = {};
     db.posts.filter(p => orgOf(p) === room && p.month_key === mk && p.user_id && p.author_role !== 'admin').forEach(p => { const o = row(p.user_id); o.posts_raw = (o.posts_raw || 0) + 1;
       const dk = p.user_id + kday(p.created_at); pday[dk] = (pday[dk] || 0) + 1; if (pday[dk] <= 3) o.posts++;   // 📣 하루 최대 3개 인정
-      // 인기 Voice: 본인 제외 좋아요(관리자 포함, 최고관리자는 누른 횟수만큼) + 본인·관리자 제외 다른 회원 댓글(한 글에 같은 사람은 1번)
+      // 인기 Voice: 본인 제외 좋아요(관리자 포함, 통합관리자는 누른 횟수만큼) + 본인·관리자 제외 다른 회원 댓글(한 글에 같은 사람은 1번)
       o.likes += db.reactions.filter(r => r.post_id === p.id && r.type === 'like' && r.user_id !== p.user_id).reduce((a, r) => a + (r.qty || 1), 0);
       o.comments_received += new Set(db.comments.filter(c => c.post_id === p.id && c.user_id && c.user_id !== p.user_id && !adm.has(c.user_id)).map(c => c.user_id)).size; });
     const roomPosts = new Set(db.posts.filter(p => orgOf(p) === room).map(p => p.id));
@@ -1657,7 +1657,7 @@ const API = {
   _rvOpen(r) { const t = Date.now(); return r.status === 'open' && t >= Date.parse(r.starts_at) && t <= Date.parse(r.ends_at); },
   async reviewStart({ mk, title, memo, ends_at, post_ids, judge_ids }) {
     if (!LOCAL) return must(await sb.rpc('review_admin_start', { org_: this.room, mk, title_: title, memo_: memo || '', ends_: ends_at, post_ids, judge_ids }));
-    if (this.profile?.role !== 'super') throw new Error('심사는 최고관리자만 시작할 수 있습니다');
+    if (this.profile?.role !== 'super') throw new Error('심사는 통합관리자만 시작할 수 있습니다');
     if (!post_ids.length) throw new Error('심사할 Voice를 1개 이상 선택하세요'); if (!judge_ids.length) throw new Error('심사자를 1명 이상 지정하세요');
     if (Date.parse(ends_at) <= Date.now()) throw new Error('마감 일시는 지금 이후여야 합니다');
     const R = this._rv(), db = Local.db, now = new Date().toISOString();
@@ -1808,7 +1808,7 @@ const API = {
     if (LOCAL) { const db = Local.db; db.surveyResponses.push({ id: Math.max(0, ...db.surveyResponses.map(r => r.id)) + 1, survey_id: sid, user_id: null, via: 'admin', answers, submitted_at: new Date().toISOString() }); Local.save(); return; }
     must(await sb.rpc('admin_add_survey_response', { sid, answers_: answers }));
   },
-  async adminSurveyWho(sid) {   // 응답자: 닉네임(리서치 권한자) · 실명/사번/소속(최고관리자만)
+  async adminSurveyWho(sid) {   // 응답자: 닉네임(리서치 권한자) · 실명/사번/소속(통합관리자만)
     if (LOCAL) { const sup = this.profile?.role === 'super';
       return (Local.db.surveyResponses || []).filter(r => r.survey_id === sid).map(r => { const u = r.user_id ? Local.db.users.find(x => x.id === r.user_id) || {} : null;
         return { id: r.id, via: r.via || (r.user_id ? 'member' : 'admin'), nickname: u ? u.nickname || '탈퇴회원' : null, real_name: sup && u ? u.real_name : null, emp_no: sup && u ? u.emp_no : null, dept: sup && u ? [u.org_branch, u.work_branch].filter(Boolean).join(' ') : null }; }); }
@@ -2238,7 +2238,7 @@ function renderLogin(msg) {
   root.innerHTML = `<div class="login"><form class="box" id="lf"><div class="logo">${I('shield', 26)}</div><h1>관리자 콘솔</h1><p class="hint" style="margin-bottom:10px">Voice of YUHAN · 관리자 아이디로 로그인하세요</p>
     <label class="lbl">관리자 아이디</label><input id="lid" autocomplete="username" autocapitalize="off" placeholder="admin">
     <label class="lbl">비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
-    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261203.1014</p>
+    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261203.1102</p>
     <div class="err-msg" id="lerr">${esc(msg || '')}</div><button class="btn primary block" id="lbtn">로그인</button>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · 관리자 콘솔은 <b>admin / admin1234</b>만 들어올 수 있어요</p><p class="hint" style="text-align:center"><a href="#" id="lreset">로그인이 안 되면: 데모 데이터 초기화</a></p>` : ''}
     <p class="hint" style="text-align:center;margin-top:14px"><a href="${USER_PAGE_URL}">← 커뮤니티로 이동</a></p></form></div>`;
@@ -2258,7 +2258,7 @@ window.addEventListener('hashchange', () => { if (A.me) route(); });
 const navAllowed = () => NAV.filter(([k]) => k === 'admins' || k === 'review' || k === 'archive' ? A.me.role === 'super' : hasPerm(A.me, k));
 function route() {
   const p = location.hash.replace(/^#\/?/, '') || 'posts', allowed = navAllowed();
-  if (!allowed.length) { root.innerHTML = `<div class="login"><div class="box"><h1>권한이 없습니다</h1><p class="hint">최고관리자에게 메뉴 권한을 요청하세요.</p><button class="btn block" data-act="logout" style="margin-top:14px">로그아웃</button></div></div>`; return; }
+  if (!allowed.length) { root.innerHTML = `<div class="login"><div class="box"><h1>권한이 없습니다</h1><p class="hint">통합관리자에게 메뉴 권한을 요청하세요.</p><button class="btn block" data-act="logout" style="margin-top:14px">로그아웃</button></div></div>`; return; }
   A.page = allowed.some(n => n[0] === p) ? p : allowed[0][0]; A.sel.clear();
   layout(); renderPage();
 }
@@ -2353,7 +2353,7 @@ function postCols() {
   const P = pmap(), w = W();
   return [
     { k: 'id', l: '누적', v: p => p.id, cls: 'num dim' },
-    { k: 'no', l: '글번호', v: p => postNo(p), r: p => postNo(p) ? `<span class="no-chip">${postNo(p)}</span>` : `<span class="dim" title="admin·운영진·통합 회원 글·이전 VOY 글은 글번호·시상에서 제외">${p.author_role === 'archive' ? '📦 이전 VOY' : p.author_role === 'admin' ? '관리자' : (k => k ? KIND_LABEL[k].replace(/ \(.*\)/, '') : '제외')(memberKind((A.profiles || []).find(u => u.id === p.user_id)))}</span>` },
+    { k: 'no', l: '글번호', v: p => postNo(p), r: p => postNo(p) ? `<span class="no-chip">${postNo(p)}</span>` : `<span class="dim" title="admin·운영진·총괄자 글·이전 VOY 글은 글번호·시상에서 제외">${p.author_role === 'archive' ? '📦 이전 VOY' : p.author_role === 'admin' ? '관리자' : (k => k ? KIND_LABEL[k].replace(/ \(.*\)/, '') : '제외')(memberKind((A.profiles || []).find(u => u.id === p.user_id)))}</span>` },
     { k: 'board', l: '게시판', v: p => boardOf(p.board_id).name, cls: 'nowrap' },
     { k: 'nick', l: '닉네임', v: p => p.author_nickname, cls: 'b nowrap' },
     { k: 'name', l: '성명 🔒', sup: true, v: p => (P[p.user_id] || {}).real_name || (p.user_id ? '' : '탈퇴'), cls: 'nowrap' },
@@ -2384,7 +2384,7 @@ function fmtYMDHM(iso) {   // 26.11.02 22:55 (KST)
   return `${String(d.getUTCFullYear()).slice(2)}.${z(d.getUTCMonth() + 1)}.${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`;
 }
 const qlMenuName = s => String(s || '').replace(/^바로가기\s*·\s*/, '');
-/* 회원이 쓴 글 · 댓글 목록 (최고관리자 전용 열에서 숫자를 누르면) */
+/* 회원이 쓴 글 · 댓글 목록 (통합관리자 전용 열에서 숫자를 누르면) */
 function memberPostsModal(u) {
   const list = A.posts.filter(p => p.user_id === u.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
   openModal(`<div class="modal-head"><h3>${esc(u.real_name || u.email)} · ${esc(u.nickname || '')} — 쓴 글 ${list.length}개</h3><button class="icon-x" data-close>${I('x')}</button></div>
@@ -2462,7 +2462,7 @@ function pageMembers(c) {
     { k: 'org', l: '조직', v: p => roomsOf(p).map(o => ORG_NAME[o]).join('+'), r: p => p.role === 'user' && !p.cross_org
         ? `<select class="mem-sel" data-mem-org="${p.id}">${['etc', 'otc'].map(o => `<option value="${o}" ${orgOf(p) === o ? 'selected' : ''}>${ORG_NAME[o]}</option>`).join('')}</select>` : `<b>${roomsOf(p).map(o => ORG_NAME[o]).join(' + ')}</b>` },
     { k: 'kind', l: '권한', v: p => KIND_LABEL[memberKind(p)], r: p => p.role === 'user'
-        ? `<select class="mem-sel" data-mem-kind="${p.id}"><option value="member" ${!p.cross_org ? 'selected' : ''}>회원</option><option value="cross" ${p.cross_org ? 'selected' : ''}>통합 회원</option></select>` : `<span class="kind-b ${memberKind(p)}">${KIND_LABEL[memberKind(p)]}</span>` },
+        ? `<select class="mem-sel" data-mem-kind="${p.id}"><option value="member" ${!p.cross_org ? 'selected' : ''}>회원</option><option value="cross" ${p.cross_org ? 'selected' : ''}>총괄자</option></select>` : `<span class="kind-b ${memberKind(p)}">${KIND_LABEL[memberKind(p)]}</span>` },
     ...detailCols().slice(0, 1),
     { k: 'email', l: `이메일<br><small class="th-sub">(@${COMPANY_DOMAIN})</small>`, v: p => p.email, cls: 'mono dim', r: p => esc(String(p.email || '').endsWith('@' + COMPANY_DOMAIN) ? p.email.slice(0, -(COMPANY_DOMAIN.length + 1)) : p.email || '') },
     ...detailCols().slice(1).filter(c => c.k !== 'sales_office'),   // 영업소 열은 목록에서 숨김 (회원 정보·엑셀에는 그대로 저장)
@@ -2477,7 +2477,7 @@ function pageMembers(c) {
   ]), { empty: '회원이 없습니다. [엑셀 일괄 등록]으로 회원 명단을 올려주세요.' });
   const nPw = users.filter(p => p.must_change_pw).length, nNew = users.filter(p => monthKeyOf(p.created_at) === mk).length;
   c.innerHTML = `<div class="mem-stats"><div class="ms">${I('users', 17)}<span>전체 회원</span><b>${users.length}</b><small>명</small></div><div class="ms ${nPw ? 'warn' : ''}">${I('lock', 17)}<span>비밀번호 미변경</span><b>${nPw}</b><small>명</small></div><div class="ms">${I('userplus', 17)}<span>이번 달 신규</span><b>${nNew}</b><small>명</small></div></div>
-  <div class="panel mem-compact"><div class="mem-head"><div><h2>회원 목록</h2><small>로그인: 회사 이메일 + 비밀번호(${MEMBER_LITE ? '초기 비밀번호는 등록 시 지정' : '초기값 사번'}) · 조직(ETC/OTC)·권한(회원/통합 회원)은 목록에서 바로 바꿀 수 있어요 · e_admin·o_admin 계정은 [권한·운영진]</small></div>
+  <div class="panel mem-compact"><div class="mem-head"><div><h2>회원 목록</h2><small>로그인: 회사 이메일 + 비밀번호(${MEMBER_LITE ? '초기 비밀번호는 등록 시 지정' : '초기값 사번'}) · 조직(ETC/OTC)·권한(회원/총괄자)은 목록에서 바로 바꿀 수 있어요 · e_admin·o_admin 계정은 [권한·운영진]</small></div>
       <div class="mem-btns"><button class="btn sm" data-act="xls-template">${I('download', 15)} 엑셀 양식</button><button class="btn sm primary" data-act="xls-upload">${I('plus', 15)} 엑셀 일괄 등록</button><button class="btn sm" data-act="mem-new">${I('userplus', 15)} 회원 추가</button><button class="btn sm" data-act="csv" data-t="members">${I('download', 15)} CSV</button></div></div>
     <div class="mem-filters"><div class="pills">${[['', 'ETC+OTC'], ['etc', 'ETC'], ['otc', 'OTC']].map(([k, t]) => `<button class="${(f.org || '') === k ? 'on' : ''}" data-act="morg" data-v="${k}">${t}</button>`).join('')}</div><div class="pills">${[['', '전체'], ['active', '정상'], ['pw', '비밀번호 미변경'], ['blocked', '이용 제한']].map(([k, t]) => `<button class="${f.role === k ? 'on' : ''}" data-act="mrole" data-v="${k}">${t}</button>`).join('')}</div>
       <label class="mem-like">${I('heart', 15)} 누른 좋아요 기준월 <select data-f="likeMonth">${monthOpts(f.likeMonth).replace('전체 기간', '누적 전체')}</select></label></div>
@@ -2579,8 +2579,8 @@ async function xlsTemplate() {
     const X = await loadXLSX(), wb = X.utils.book_new();
     const ws = X.utils.aoa_to_sheet([XLS_HEAD]); ws['!cols'] = XLS_HEAD.map((h, i) => ({ wch: i === 0 ? 28 : 13 }));
     X.utils.book_append_sheet(wb, ws, '회원명단');
-    const g = MEMBER_LITE ? X.utils.aoa_to_sheet([['작성 방법'], ['1. [회원명단] 시트 2행부터 한 줄에 한 명씩 입력합니다.'], ['2. 이메일(@yuhan.co.kr)·성명·초기비밀번호는 필수입니다. (첫 로그인 시 본인이 비밀번호 변경)'], ['3. 닉네임(선택): 2~8자, 다른 회원과 겹치면 자동 생성됩니다. 비우면 자동 생성.'], ['4. 조직: ETC 또는 OTC (비우면 ETC). 그 회원은 자기 조직 커뮤니티만 볼 수 있어요.'], ['5. 부서명·지점명·직책(선택): 최고관리자만 볼 수 있어요.'], ['6. 이미 등록된 이메일은 성명·부서명·지점명·직책·닉네임·조직이 수정됩니다. (빈 칸은 기존 값 유지)'], [], ['예시'], XLS_HEAD, ['hong.gildong@yuhan.co.kr', '홍길동', '영업1부', '강남지점', '팀장', '든든한수달27', 'ETC', '초기비번입력']])
-      : X.utils.aoa_to_sheet([['작성 방법'], ['1. [회원명단] 시트 2행부터 한 줄에 한 명씩 입력합니다.'], ['2. 이메일(@yuhan.co.kr)과 성명은 필수, 사번은 초기 비밀번호로 쓰이므로 꼭 입력하세요.'], ['3. 초기비밀번호를 비워두면 사번이 초기 비밀번호가 됩니다. (첫 로그인 시 본인이 변경)'], ['3-1. 닉네임(선택): 다른 곳에서 쓰던 닉네임을 넣으면 그대로 이어서 씁니다. 2~8자, 다른 회원과 겹치면 자동 생성됩니다. 비우면 자동 생성.'], ['3-2. 조직: ETC 또는 OTC (비우면 ETC). 그 회원은 자기 조직 커뮤니티만 볼 수 있어요. 통합 회원·e_admin·o_admin은 관리자 콘솔에서 지정합니다.'], ['4. 이미 등록된 이메일은 세부정보만 수정됩니다. (조직 칸을 채우면 조직도 바뀝니다)'], ['5. 구분·조직지점·근무지점·영업소·직위·직책은 설문 대상 지정과 운영 통계에 쓰이며, 게시판에서는 최고관리자(admin)에게만 보입니다.'], [], ['예시'], XLS_HEAD, ['hong.gildong@yuhan.co.kr', '홍길동', '20150101', '든든한수달27', 'ETC', '영업', 'Clinic3부', '강남지점', '서초영업소', '과장', '팀원', '']]);
+    const g = MEMBER_LITE ? X.utils.aoa_to_sheet([['작성 방법'], ['1. [회원명단] 시트 2행부터 한 줄에 한 명씩 입력합니다.'], ['2. 이메일(@yuhan.co.kr)·성명·초기비밀번호는 필수입니다. (첫 로그인 시 본인이 비밀번호 변경)'], ['3. 닉네임(선택): 2~8자, 다른 회원과 겹치면 자동 생성됩니다. 비우면 자동 생성.'], ['4. 조직: ETC 또는 OTC (비우면 ETC). 그 회원은 자기 조직 커뮤니티만 볼 수 있어요.'], ['5. 부서명·지점명·직책(선택): 통합관리자만 볼 수 있어요.'], ['6. 이미 등록된 이메일은 성명·부서명·지점명·직책·닉네임·조직이 수정됩니다. (빈 칸은 기존 값 유지)'], [], ['예시'], XLS_HEAD, ['hong.gildong@yuhan.co.kr', '홍길동', '영업1부', '강남지점', '팀장', '든든한수달27', 'ETC', '초기비번입력']])
+      : X.utils.aoa_to_sheet([['작성 방법'], ['1. [회원명단] 시트 2행부터 한 줄에 한 명씩 입력합니다.'], ['2. 이메일(@yuhan.co.kr)과 성명은 필수, 사번은 초기 비밀번호로 쓰이므로 꼭 입력하세요.'], ['3. 초기비밀번호를 비워두면 사번이 초기 비밀번호가 됩니다. (첫 로그인 시 본인이 변경)'], ['3-1. 닉네임(선택): 다른 곳에서 쓰던 닉네임을 넣으면 그대로 이어서 씁니다. 2~8자, 다른 회원과 겹치면 자동 생성됩니다. 비우면 자동 생성.'], ['3-2. 조직: ETC 또는 OTC (비우면 ETC). 그 회원은 자기 조직 커뮤니티만 볼 수 있어요. 총괄자·e_admin·o_admin은 관리자 콘솔에서 지정합니다.'], ['4. 이미 등록된 이메일은 세부정보만 수정됩니다. (조직 칸을 채우면 조직도 바뀝니다)'], ['5. 구분·조직지점·근무지점·영업소·직위·직책은 설문 대상 지정과 운영 통계에 쓰이며, 게시판에서는 통합관리자(admin)에게만 보입니다.'], [], ['예시'], XLS_HEAD, ['hong.gildong@yuhan.co.kr', '홍길동', '20150101', '든든한수달27', 'ETC', '영업', 'Clinic3부', '강남지점', '서초영업소', '과장', '팀원', '']]);
     g['!cols'] = [{ wch: 28 }, ...XLS_HEAD.slice(1).map(() => ({ wch: 13 }))];
     X.utils.book_append_sheet(wb, g, '작성방법');
     X.writeFile(wb, 'VOY_회원명단_양식.xlsx');
@@ -2645,7 +2645,7 @@ async function xlsImport(file) {
   });
 }
 
-/* ---------------- 관리자 계정 (최고관리자 전용) ---------------- */
+/* ---------------- 관리자 계정 (통합관리자 전용) ---------------- */
 function permChips(p) { return p.role === 'super' ? '<span class="perm all">전체 권한</span>' : (p.perms || []).map(k => `<span class="perm">${esc((PERMS.find(x => x[0] === k) || [k, k])[1])}</span>`).join('') || '<span class="dim">없음</span>'; }
 function pageAdmins(c) {
   const { pc } = countsByUser();
@@ -2667,16 +2667,16 @@ function pageAdmins(c) {
       return `<div class="acts"><button class="ib" data-act="staff-pw" data-id="${p.id}" title="비밀번호 변경">${I('lock', 16)}</button><button class="ib del" data-act="staff-del" data-id="${p.id}" title="계정 삭제">${I('trash', 16)}</button></div>`; } }
   ]);
   const n = k => staff.filter(p => memberKind(p) === k).length;
-  c.innerHTML = `<div class="panel"><div class="panel-head"><div><h2>${I('shield', 19)} 권한 구조</h2><p><b>운영(설정·회원·시상·공지·팝업)과 실명 확인은 admin 한 사람만</b> 할 수 있습니다. 나머지 권한은 보기·참여 범위만 정합니다.</p></div></div>
+  c.innerHTML = `<div class="panel"><div class="panel-head"><div><h2>${I('shield', 19)} 권한 구조</h2><p><b>운영(설정·회원·시상·공지·팝업)과 실명 확인은 통합관리자 한 사람만</b> 할 수 있습니다. 나머지 권한은 보기·참여 범위만 정합니다.</p></div></div>
     <div class="rule-grid">
-      <div><span class="kind-b admin">👑 admin</span><b>ETC + OTC · 운영 전체</b><small>관리자 콘솔 · 실명 확인 · 공지/팝업 동시 게시 · 시상 선정</small></div>
-      <div><span class="kind-b cross">통합 회원</span><b>ETC + OTC · 보기·참여</b><small>헤더에서 방을 바꿔가며 글·댓글 · 본인 닉네임(한 달 1회 변경) · 시상 제외 · 회원 목록에서 지정</small></div>
+      <div><span class="kind-b admin">👑 통합관리자</span><b>ETC + OTC · 운영 전체</b><small>관리자 콘솔 · 실명 확인 · 공지/팝업 동시 게시 · 시상 선정</small></div>
+      <div><span class="kind-b cross">총괄자</span><b>ETC + OTC · 보기·참여</b><small>새 계정이 아니라 <u>기존 회원에게 권한을 더하는 것</u> · [회원 관리] 목록의 '권한' 칸에서 지정·해제 · 헤더에서 방을 바꿔가며 글·댓글 · 본인 닉네임 그대로 · 시상 제외</small></div>
       <div><span class="kind-b e_admin">e_admin</span><b>ETC만 · 보기·참여</b><small>부서 대표 닉네임 계정 · 처음 닉네임 = 아이디(한 달 1회 변경) · 시상 제외</small></div>
       <div><span class="kind-b o_admin">o_admin</span><b>OTC만 · 보기·참여</b><small>부서 대표 닉네임 계정 · 처음 닉네임 = 아이디(한 달 1회 변경) · 시상 제외</small></div>
       <div><span class="kind-b">회원</span><b>자기 조직(ETC 또는 OTC)만</b><small>회원명부의 조직으로 결정 · 이달의 Voice 등 시상 대상</small></div>
     </div></div>
-  <div class="cards3">${stat('통합 회원', n('cross'), '명', 'users')}${stat('e_admin (ETC)', n('e_admin'), '개', 'shield')}${stat('o_admin (OTC)', n('o_admin'), '개', 'shield')}</div>
-  <div class="panel"><div class="panel-head"><div><h2>운영진·통합 회원 목록</h2><p>통합 회원은 [회원 관리] 목록의 '권한' 칸에서 지정합니다. e_admin·o_admin은 여기서 계정을 만듭니다.</p></div>
+  <div class="cards3">${stat('총괄자', n('cross'), '명', 'users')}${stat('e_admin (ETC)', n('e_admin'), '개', 'shield')}${stat('o_admin (OTC)', n('o_admin'), '개', 'shield')}</div>
+  <div class="panel"><div class="panel-head"><div><h2>운영진·총괄자 목록</h2><p>총괄자는 [회원 관리] 목록의 '권한' 칸에서 지정합니다. e_admin·o_admin은 여기서 계정을 만듭니다.</p></div>
     <div style="display:flex;gap:8px"><button class="btn sm" data-act="csv" data-t="admins">${I('download', 15)} 엑셀(CSV)</button><button class="btn primary" data-act="staff-new">${I('plus', 16)} e_admin · o_admin 계정 만들기</button></div></div>${t.html}</div>`;
 }
 /* 아이디 제안: 처음은 e_admin / o_admin, 이미 있으면 그때만 e_admin2… (번호 계정은 꼭 필요할 때만) */
@@ -2701,14 +2701,14 @@ function staffModal() {
 }
 function adminModal(p) {
   const isNew = !p, sup = p && p.role === 'super', self = p && p.id === A.me.id;
-  openModal(`<div class="modal-head"><h3>${isNew ? '관리자 계정 추가' : (sup ? '👑 최고관리자' : '관리자 계정') + ' · ' + esc(p.login_id)}</h3><button class="icon-x" data-close>${I('x')}</button></div>
+  openModal(`<div class="modal-head"><h3>${isNew ? '관리자 계정 추가' : (sup ? '👑 통합관리자' : '관리자 계정') + ' · ' + esc(p.login_id)}</h3><button class="icon-x" data-close>${I('x')}</button></div>
     <div class="modal-body"><div class="form-grid">
       ${isNew ? `<div><label class="lbl">관리자 아이디</label><input id="ad_id" placeholder="영문 소문자·숫자 3~20자" autocapitalize="off"></div><div><label class="lbl">비밀번호 (6자 이상)</label><input id="ad_pw" type="text" placeholder="초기 비밀번호"></div>`
         : `<div><label class="lbl">아이디</label><input value="${esc(p.login_id)}" disabled></div><div><label class="lbl">${self ? '내 비밀번호 변경' : '비밀번호 재설정'}</label><div style="display:flex;gap:8px"><input id="ad_pw" type="text" placeholder="새 비밀번호 (6자 이상)"><button class="btn" id="ad_pwb" type="button">변경</button></div></div>`}
       ${detailFormHTML(p, 'ad')}
       <div><label class="lbl">공지 작성 닉네임</label><input id="ad_nick" value="${esc(p ? p.nickname : '')}" maxlength="${NICK_MAX}" placeholder="비우면 자동 생성 (예: 영업기획팀2)"></div>
       ${sup ? '' : `<div><label class="lbl">상태</label><select id="ad_st"><option value="active" ${!p || p.status === 'active' ? 'selected' : ''}>정상</option><option value="blocked" ${p && p.status === 'blocked' ? 'selected' : ''}>정지 (로그인은 되나 작성 불가)</option></select></div>`}
-      <div class="full"><label class="lbl">메뉴 권한</label>${sup ? '<p class="hint" style="margin:0">최고관리자는 모든 권한을 가집니다 (변경 불가).</p>' : `<div class="perm-grid">${PERMS.map(([k, l]) => `<label><input type="checkbox" class="ck ad_perm" value="${k}" ${!p ? (['posts', 'comments'].includes(k) ? 'checked' : '') : ((p.perms || []).includes(k) ? 'checked' : '')}> ${l}</label>`).join('')}</div><p class="hint">회원 권한: 회원 조회·수정·엑셀 등록·비밀번호 초기화 / 설정 권한: 게시판·바로가기·점수 기준 변경</p>`}</div>
+      <div class="full"><label class="lbl">메뉴 권한</label>${sup ? '<p class="hint" style="margin:0">통합관리자는 모든 권한을 가집니다 (변경 불가).</p>' : `<div class="perm-grid">${PERMS.map(([k, l]) => `<label><input type="checkbox" class="ck ad_perm" value="${k}" ${!p ? (['posts', 'comments'].includes(k) ? 'checked' : '') : ((p.perms || []).includes(k) ? 'checked' : '')}> ${l}</label>`).join('')}</div><p class="hint">회원 권한: 회원 조회·수정·엑셀 등록·비밀번호 초기화 / 설정 권한: 게시판·바로가기·점수 기준 변경</p>`}</div>
       ${p ? `<div class="full"><label class="lbl">가입일 · 최근접속</label><div class="hint" style="margin:0">${fmtDT(p.created_at)} 가입 · 최근접속 ${p.last_seen ? fmtDT(p.last_seen) + ' (' + timeAgo(p.last_seen) + ')' : '없음'}</div></div>` : ''}
     </div></div>
     <div class="modal-foot" style="justify-content:space-between">${p && !sup ? `<button class="btn ghost" id="ad_del" style="color:var(--danger)">${I('trash', 15)} 계정 삭제</button>` : '<span></span>'}<div style="display:flex;gap:8px"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="ad_ok">${isNew ? '추가' : '저장'}</button></div></div>`, {
@@ -2770,7 +2770,7 @@ function pageRank(c) {
   const f = A.f.rank, w = W(), canW = hasPerm(A.me, 'settings');
   let data;
   if (SUP()) data = rankData();
-  else {   // 일반 관리자: 닉네임·점수만 (작성자 신원은 최고관리자만)
+  else {   // 일반 관리자: 닉네임·점수만 (작성자 신원은 통합관리자만)
     const key = f.month || 'all'; A.rankCache = A.rankCache || {};
     if (!A.rankCache[key]) { c.innerHTML = '<div class="loading">집계 중…</div>'; API.ranking(f.month).then(r => { A.rankCache[key] = r; if (A.page === 'rank') renderPage(); }).catch(e => toast(friendly(e), 'err')); return; }
     data = A.rankCache[key].map((o, i) => ({ id: i, rank: i + 1, nick: o.nickname, u: {}, posts: o.posts, likes: o.likes, comments: o.comments, score: o.score }));
@@ -2789,13 +2789,13 @@ function pageRank(c) {
     { k: 'score', l: '점수', v: o => o.score, cls: 'num', ns: true, r: o => `<span class="score">${o.score}점</span>` }
   ]), { per: 100, empty: '집계할 글이 없습니다' });
   const amk = A.awMonth || (A.awMonth = prevMonth(curMonth())); awLoad(amk);
-  c.innerHTML = `${awardsHTML(amk)}<div class="panel"><div class="panel-head"><div><h2>${I('settings', 19)} 점수 산정 기준</h2><p><b>인기 Voice 점수</b> = 받은 좋아요 × A (본인 제외 · 관리자 좋아요 포함 · 최고관리자는 무제한으로 누른 횟수만큼) + 다른 회원이 단 댓글 × B (본인·관리자 제외, 한 글에 같은 사람 댓글은 1번) · 추천값 A=1, B=2 · 글에 보이는 숫자·아래 작성자 순위는 전체 기준${canW ? ' · 저장 즉시 랭킹·피드에 반영됩니다' : ' · 변경은 설정 권한이 필요합니다'}</p></div></div>
+  c.innerHTML = `${awardsHTML(amk)}<div class="panel"><div class="panel-head"><div><h2>${I('settings', 19)} 점수 산정 기준</h2><p><b>인기 Voice 점수</b> = 받은 좋아요 × A (본인 제외 · 관리자 좋아요 포함 · 통합관리자는 무제한으로 누른 횟수만큼) + 다른 회원이 단 댓글 × B (본인·관리자 제외, 한 글에 같은 사람 댓글은 1번) · 추천값 A=1, B=2 · 글에 보이는 숫자·아래 작성자 순위는 전체 기준${canW ? ' · 저장 즉시 랭킹·피드에 반영됩니다' : ' · 변경은 설정 권한이 필요합니다'}</p></div></div>
     <div class="w-grid"><div><label class="lbl">좋아요 1개당 (A)</label><input type="number" id="wl" value="${w.like}" step="1" ${canW ? '' : 'disabled'}></div>
       <div><label class="lbl">댓글 1개당 (B)</label><input type="number" id="wc" value="${w.comment}" step="1" ${canW ? '' : 'disabled'}></div>
       ${canW ? '<button class="btn primary" data-act="save-w">저장</button>' : '<span></span>'}</div></div>
   <div class="panel"><div class="panel-head"><div><h2>작성자 순위</h2><p>${f.month ? monthLabel(f.month) : '전체 기간'} · 순위는 점수 기준으로 고정, 머리글을 누르면 다른 항목으로 정렬해 볼 수 있어요</p></div><button class="btn sm" data-act="csv" data-t="rank">${I('download', 15)} 엑셀(CSV)</button></div>
     <div class="filters"><select data-f="month">${monthOpts(f.month)}</select>
-      ${SUP() ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--text2)"><input type="checkbox" class="ck" data-f="inclAdmin" ${f.inclAdmin ? 'checked' : ''}> 관리자 글 포함</label>` : '<span class="hint" style="margin:0">🔒 작성자 신원(성명·소속)은 최고관리자만 볼 수 있습니다</span>'}</div>
+      ${SUP() ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--text2)"><input type="checkbox" class="ck" data-f="inclAdmin" ${f.inclAdmin ? 'checked' : ''}> 관리자 글 포함</label>` : '<span class="hint" style="margin:0">🔒 작성자 신원(성명·소속)은 통합관리자만 볼 수 있습니다</span>'}</div>
     ${t.html}</div>`;
   bindFilters('rank');
 }
@@ -2872,11 +2872,11 @@ function awardsHTML(mk) {
         <input id="awAddNote" value="${esc(A.awAddNote || '')}" placeholder="메모 (예: 11월 만족도 설문)" style="width:220px"></div>
       ${addList.length ? `<div class="aw-addlist">${addList.map(o => `<button class="aw-addbtn" data-act="aw-add" data-mk="${mk}" data-tok="${esc(o.token)}">${I('plus', 14)} ${esc(o.nickname)}${sup && o.real_name ? ` <small>🔒 ${esc(o.real_name)}</small>` : ''}</button>`).join('')}</div>` : aq ? '<p class="hint">찾는 회원이 없습니다</p>' : ''}</div></div>`;
   return `<div class="panel">${head}${pubBar}${summary}${review}${result}${evHTML}
-    <p class="hint" style="margin:12px 0 0">🔒 회원 화면에는 게시한 달의 <b>닉네임(그 달 기준)</b>만 보입니다. ${MEMBER_LITE ? '실명' : '실명·사번·소속'}은 최고관리자에게만 보여요.</p></div>`;
+    <p class="hint" style="margin:12px 0 0">🔒 회원 화면에는 게시한 달의 <b>닉네임(그 달 기준)</b>만 보입니다. ${MEMBER_LITE ? '실명' : '실명·사번·소속'}은 통합관리자에게만 보여요.</p></div>`;
 }
 
 
-/* ---------------- Voice 심사 (최고관리자 전용) ----------------
+/* ---------------- Voice 심사 (통합관리자 전용) ----------------
    회차: 대상 월 Voice 선택 → 심사자 지정 → 기간 → [심사 시작] → 심사자 1~3개 글에 3·2·1점 → 집계 → 최우수·우수·장려 선정 */
 const RV_CATS = ['grand', 'excellent', 'merit'];
 const kstISO = v => v ? new Date(v + ':00+09:00').toISOString() : null;
@@ -2985,7 +2985,7 @@ function rvCSV(V) {
   csv(`VOY_심사_${D.round.org}_${D.round.month_key}_${D.round.id}.csv`, out);
 }
 
-/* ---------------- 📦 이전 VOY 글 가져오기 (최고관리자 전용) ----------------
+/* ---------------- 📦 이전 VOY 글 가져오기 (통합관리자 전용) ----------------
    이전 VOY에서 복사한 글을 '그때의 닉네임 + 원래 날짜'로 '📦 이전 VOY' 게시판에 옮겨 담음.
    회원 계정과 연결하지 않음 · 글번호·순위·시상·히든 보이스 제외 · 새 글 알림 없음 */
 function arState() { return A.ar = A.ar || { board: '', date: '', imgs: [], edit: null }; }
@@ -3048,7 +3048,7 @@ function pageEvents(c) {
       ${slots.map(s => { const u = s.post ? (P[s.post.user_id] || {}) : {}; return `<tr><td class="b">${s.rank}번째 히든보이스</td>
         <td><span class="no-chip ${s.win ? 'gold' : 'dash'}">${s.post ? postNo(s.post) : `${mk}_${String(s.n).padStart(2, '0')}`}</span></td>
         <td class="tt" ${s.post ? `data-act="preview" data-id="${s.post.id}"` : ''}><span>${s.post ? esc(s.post.title) : `<span class="dim">${counter >= s.n ? '삭제된 글' : `아직 미도달 (${s.n - counter}개 남음)`}</span>`}</span></td>
-        <td class="b">${s.excluded ? '<span class="dim">관리자 글 · 제외</span>' : s.post && !SUP() ? '<span class="dim">🔒 최고관리자만</span>' : esc(u.real_name || '')}</td><td>${s.post ? esc(s.post.author_nickname) : ''}</td><td class="dim">${s.post && SUP() ? esc(s.post.author_dept || '') : ''}</td><td class="dim">${s.post ? fmtDate(s.post.created_at) : ''}</td></tr>`; }).join('')}
+        <td class="b">${s.excluded ? '<span class="dim">관리자 글 · 제외</span>' : s.post && !SUP() ? '<span class="dim">🔒 통합관리자만</span>' : esc(u.real_name || '')}</td><td>${s.post ? esc(s.post.author_nickname) : ''}</td><td class="dim">${s.post && SUP() ? esc(s.post.author_dept || '') : ''}</td><td class="dim">${s.post ? fmtDate(s.post.created_at) : ''}</td></tr>`; }).join('')}
       </tbody></table></div>` : `<div class="empty">이번 달 이벤트가 없습니다. 아래에서 새 이벤트를 만들어주세요.</div>`}</div>
   <div class="panel"><div class="panel-head"><div><h2>이벤트 설정 목록</h2><p>매월 관리자가 지정한 N번째 글 작성자에게 'Hidden Voice' 당첨 배지가 표시됩니다. 번호는 일반 회원에게 공개되지 않습니다.</p></div><button class="btn primary" data-act="new-event">${I('plus', 16)} 새 이벤트</button></div>
     <div class="tbl-wrap"><table><thead><tr><th>월</th><th>상태</th><th>당첨 번호</th><th class="num">당첨자</th><th>메모</th><th>생성일</th><th class="num">관리</th></tr></thead><tbody>
@@ -3093,7 +3093,7 @@ function eventView(ev) {
   const P = pmap(), slots = slotsFor(ev);
   openModal(`<div class="modal-head"><h3>${monthLabel(ev.month_key)} 히든보이스</h3><button class="icon-x" data-close>${I('x')}</button></div>
     <div class="modal-body">${slots.map(s => { const u = s.post ? P[s.post.user_id] || {} : {}; return `<div class="slot"><span class="no-chip ${s.win ? 'gold' : 'dash'}">#${s.n}</span>
-      <div style="flex:1;min-width:0">${s.post ? `<b>${esc(s.post.title)}</b><div class="hint" style="margin:2px 0 0">${s.excluded ? '관리자 글 · 당첨 제외' : SUP() ? `${esc(u.real_name || '')} · ${esc(s.post.author_nickname)} · ${esc(s.post.author_dept || '')} · ${esc(u.emp_no || '')}` : `${esc(s.post.author_nickname)} · 🔒 신원은 최고관리자만`}</div>` : '<span class="dim">해당 번호의 글 없음</span>'}</div></div>`; }).join('')}
+      <div style="flex:1;min-width:0">${s.post ? `<b>${esc(s.post.title)}</b><div class="hint" style="margin:2px 0 0">${s.excluded ? '관리자 글 · 당첨 제외' : SUP() ? `${esc(u.real_name || '')} · ${esc(s.post.author_nickname)} · ${esc(s.post.author_dept || '')} · ${esc(u.emp_no || '')}` : `${esc(s.post.author_nickname)} · 🔒 신원은 통합관리자만`}</div>` : '<span class="dim">해당 번호의 글 없음</span>'}</div></div>`; }).join('')}
       ${ev.memo ? `<p class="hint">메모: ${esc(ev.memo)}</p>` : ''}</div><div class="modal-foot"><button class="btn" data-close>닫기</button></div>`);
 }
 
@@ -3357,7 +3357,7 @@ function researchResults(c, sv) {
     <div class="panel"><div class="rs-rh"><b>날짜별 참여 현황</b><span class="hint" style="margin:0 0 0 8px">설문 시작일부터 하루 단위 응답 수입니다.</span></div>
       ${daily.list.length ? `<div class="rs-days">${daily.list.map(d => `<div class="rs-day ${d.key === daily.peak ? 'peak' : ''}"><span class="rs-dv">${d.count}</span><i style="height:${Math.max(Math.round(d.count / daily.max * 100), d.count ? 6 : 2)}%" class="${d.count ? 'has' : ''}"></i><small>${d.label}</small></div>`).join('')}</div>` : '<p class="hint">데이터가 없습니다.</p>'}</div>
     ${qHTML}
-    <div class="panel"><div class="panel-head"><div><h2>${I('gift', 19)} 당첨자 추첨</h2><p>응답자 중에서 무작위로 뽑습니다. 아래에서 추첨 대상을 체크로 선택하세요. 실명·사번·소속은 최고관리자에게만 보입니다.</p></div></div>
+    <div class="panel"><div class="panel-head"><div><h2>${I('gift', 19)} 당첨자 추첨</h2><p>응답자 중에서 무작위로 뽑습니다. 아래에서 추첨 대상을 체크로 선택하세요. 실명·사번·소속은 통합관리자에게만 보입니다.</p></div></div>
       ${X.cand.length ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:14px">추첨 대상 선택</b><div style="display:flex;gap:6px"><button class="btn sm ghost" data-act="rs-cand-all">전체 선택</button><button class="btn sm ghost" data-act="rs-cand-none">전체 해제</button></div></div>
         <div class="rs-cands">${X.cand.map(k => `<label class="rs-cand ${X.off[k.token] !== false ? 'on' : ''}"><input type="checkbox" class="ck" data-cand="${esc(k.token)}" ${X.off[k.token] !== false ? 'checked' : ''}> ${esc(k.nickname)}</label>`).join('')}</div>
         <p class="hint">현재 추첨 대상: <b>${pool.length}</b>명</p>` : '<p class="hint">응답자가 없습니다.</p>'}
@@ -3365,7 +3365,7 @@ function researchResults(c, sv) {
       <div style="display:flex;gap:10px;align-items:center;margin:12px 0"><label class="lbl" style="margin:0">당첨 인원 수</label><input type="number" id="rs_n" min="1" max="${Math.max(1, pool.length)}" value="${Math.min(3, Math.max(1, pool.length))}" style="width:90px"></div>
       <div id="rs_draw">${drawHTML(dr, sup)}</div>
       <button class="btn primary block" data-act="rs-draw" data-id="${sv.id}" ${pool.length ? '' : 'disabled'} style="margin-top:12px">${dr ? '다시 추첨' : '추첨하기'}</button></div>
-    <div class="panel"><div class="panel-head"><div><h2>원본 응답</h2><p>응답을 누르면 전체 답변을 볼 수 있어요. 회원 응답은 응답자 닉네임이 함께 보이고${SUP() ? ', 🔒 실명·사번·소속은 최고관리자에게만 보입니다' : ''}. ○로 입력한 응답은 "익명 입력"으로 표시돼요.</p></div><button class="btn danger sm" data-act="rs-reset" data-id="${sv.id}">응답 전체 초기화</button></div>
+    <div class="panel"><div class="panel-head"><div><h2>원본 응답</h2><p>응답을 누르면 전체 답변을 볼 수 있어요. 회원 응답은 응답자 닉네임이 함께 보이고${SUP() ? ', 🔒 실명·사번·소속은 통합관리자에게만 보입니다' : ''}. ○로 입력한 응답은 "익명 입력"으로 표시돼요.</p></div><button class="btn danger sm" data-act="rs-reset" data-id="${sv.id}">응답 전체 초기화</button></div>
       ${rev.length ? `<div class="rs-resps">${view.map(r => { const w = rsWho(r); return `<button class="rs-resp ${w.via === 'admin' ? 'anon' : ''}" data-act="rs-resp" data-id="${r.id}"><span class="mono">#${numOf[r.id]}</span><b class="rs-who">${esc(rsWhoLabel(w))}</b><small>${fmtDT(r.submitted_at)}</small></button>`; }).join('')}</div>
         ${pages > 1 ? `<div class="pager">${Array.from({ length: pages }, (_, k) => `<button data-act="rs-rpage" data-p="${k + 1}" class="${k + 1 === X.page ? 'on' : ''}">${k + 1}</button>`).join('')}</div>` : ''}` : '<p class="hint">아직 제출된 응답이 없습니다.</p>'}</div>`;
 }
@@ -3550,7 +3550,7 @@ function qlCollect() {
     if (l.url && !/^https?:\/\//i.test(l.url) && !l.url.startsWith('#')) l.url = l.url.replace(/^\/+/, '').replace(/\/?$/, '/'); l.on = r.querySelector('.qo').checked; l.auto = r.querySelector('.qa').checked; l.prep = !!(r.querySelector('.qp') && r.querySelector('.qp').checked); l.ext = !!(r.querySelector('.qx') && r.querySelector('.qx').checked);
     l.orgs = [...r.querySelectorAll('.qorg:checked')].map(x => x.value); });
 }
-/* 🔔 알림 발송 점검 (최고관리자) — 알림 켠 기기 수 · 최근 발송 결과 */
+/* 🔔 알림 발송 점검 (통합관리자) — 알림 켠 기기 수 · 최근 발송 결과 */
 function pushDiagHTML() {
   if (A.me.role !== 'super') return '';
   const D = A.pushDiag;
@@ -3674,7 +3674,7 @@ document.addEventListener('click', async e => {
     case 'staff-new': staffModal(); break;
     case 'staff-pw': { const u = A.profiles.find(x => x.id === t.dataset.id); const v = prompt(`${u.login_id} 새 비밀번호 (6자 이상)`); if (!v) break; if (v.length < 6) { toast('6자 이상 입력하세요', 'err'); break; } try { await API.adminResetPassword(u.id, v); toast('비밀번호를 바꿨습니다'); } catch (er) { toast(friendly(er), 'err'); } break; }
     case 'staff-del': { const u = A.profiles.find(x => x.id === t.dataset.id); if (!(await confirmBox(`${u.login_id} 계정을 삭제할까요?\n쓴 글은 남고 작성자 연결만 끊어집니다.`, '삭제', true))) break; try { await API.adminDeleteUser(u.id); toast('삭제했습니다'); await loadAll(); renderPage(); } catch (er) { toast(friendly(er), 'err'); } break; }
-    case 'cross-off': { const u = A.profiles.find(x => x.id === t.dataset.id); if (!(await confirmBox(`'${u.nickname}'의 통합 회원 권한을 해제할까요?\n${ORG_NAME[orgOf(u)]} 방만 보게 됩니다.`, '해제'))) break; try { await API.adminUpdateProfile(u.id, { cross_org: false }); toast('해제했습니다'); await loadAll(); renderPage(); } catch (er) { toast(friendly(er), 'err'); } break; }
+    case 'cross-off': { const u = A.profiles.find(x => x.id === t.dataset.id); if (!(await confirmBox(`'${u.nickname}'의 총괄자 권한을 해제할까요?\n${ORG_NAME[orgOf(u)]} 방만 보게 됩니다.`, '해제'))) break; try { await API.adminUpdateProfile(u.id, { cross_org: false }); toast('해제했습니다'); await loadAll(); renderPage(); } catch (er) { toast(friendly(er), 'err'); } break; }
     case 'mem-new': memberNewModal(); break;
     case 'xls-upload': document.getElementById('xlsFile').click(); break;
     case 'xls-template': xlsTemplate(); break;
@@ -3791,7 +3791,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', async e => {
   if (e.target.matches('[data-mem-org],[data-mem-kind]')) { const el = e.target, id = el.dataset.memOrg || el.dataset.memKind, u = A.profiles.find(x => x.id === id);
     const patch = el.dataset.memOrg ? { org: el.value } : { cross_org: el.value === 'cross' };
-    const msg = el.dataset.memOrg ? `'${u.nickname}'의 조직을 ${ORG_NAME[el.value]}(으)로 바꿀까요?` : el.value === 'cross' ? `'${u.nickname}'을(를) 통합 회원으로 지정할까요?\nETC·OTC 두 방을 모두 보고 글을 쓸 수 있게 되고, 시상에서는 제외됩니다.` : `'${u.nickname}'의 통합 회원 권한을 해제할까요?`;
+    const msg = el.dataset.memOrg ? `'${u.nickname}'의 조직을 ${ORG_NAME[el.value]}(으)로 바꿀까요?` : el.value === 'cross' ? `'${u.nickname}'을(를) 총괄자로 지정할까요?\nETC·OTC 두 방을 모두 보고 글을 쓸 수 있게 되고, 시상에서는 제외됩니다.` : `'${u.nickname}'의 총괄자 권한을 해제할까요?`;
     if (!(await confirmBox(msg, '변경'))) { renderPage(); return; }
     try { await API.adminUpdateProfile(id, patch); Object.assign(u, patch); toast('변경했습니다'); renderPage(); } catch (er) { toast(friendly(er), 'err'); renderPage(); } return; }
   if (e.target.matches('[data-award],[data-awp]')) { const el = e.target, d = el.dataset, on = el.checked, cat = d.award || d.awp; el.disabled = true;
