@@ -741,7 +741,10 @@ body:has(.policy) .theme-fab{display:none}
 }
 /* 브라우저 설치 안내 — 모든 줄 가운데 정렬, 기기 3칸 카드 */
 .br-guide{margin:8px 0 0;padding:12px 10px 10px;border:1.5px solid #e8590c;border-radius:14px;background:color-mix(in srgb,#e8590c 6%,var(--surface));text-align:center;box-sizing:border-box;width:100%;max-width:100%;overflow:hidden;color:var(--text2)}
-.br-guide .bg-head{font-size:14px;font-weight:800;color:#d9480f;line-height:1.4;word-break:keep-all;margin-bottom:2px}
+.br-guide .bg-head{font-size:14px;font-weight:800;color:#d9480f;line-height:1.75;word-break:keep-all;margin-bottom:2px;overflow-wrap:anywhere}
+.br-guide .bg-head .bg-br{font-size:12.5px;vertical-align:1px;margin:0 1px}
+.br-guide .bg-l{display:block}.br-guide .bg-nw{white-space:nowrap;display:inline-block}
+.br-guide .bg-dev .bg-br{font-size:11px;padding:2px 6px 2px 5px;gap:3px}.br-guide .bg-dev .bg-br.sf{padding:3px 7px 3px 6px}
 .br-guide .bg-sub{font-size:11.5px;line-height:1.5;margin:3px 0 9px;word-break:keep-all}
 .br-guide .bg-sub b{color:#d9480f}
 .br-guide .bg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -2599,7 +2602,7 @@ function browserGuideHTML(o = {}) {
   else if (e.android && !chrome) warn = `지금은 ${e.samsung ? '삼성 인터넷' : '다른 브라우저'}이에요. 알림이 잘 오도록 <b>Chrome</b>으로 열어서 설치해 주세요.`;
   else if (!e.mob && !chrome && !edge) warn = 'PC는 <b>Chrome</b>(또는 Edge)에서 설치해 주세요.';
   return `<div class="br-guide${o.inner ? ' inner' : ''}">
-    <div class="bg-head">${o.other ? '다른 기기에 설치할 때는 꼭 아래 브라우저로' : '⚠ 꼭 아래 브라우저에서 열어 설치하세요'}</div>
+    <div class="bg-head">${o.other ? '<span class="bg-l">다른 기기에 설치할 때는</span>' : ''}<span class="bg-l">${o.other ? '' : '⚠ 꼭 '}<span class="bg-nw"><span class="bg-br">Chrome</span> 또는 <span class="bg-br sf">Safari</span>에서</span></span><span class="bg-l">${o.other ? '열어 설치해 주세요' : '열어 설치하세요'}</span></div>
     ${o.other ? '' : `<div class="bg-sub">삼성 인터넷·네이버·카카오톡 등으로 설치하면<br><b>알림이 오지 않아요</b></div>`}
     <div class="bg-grid">
       <div class="bg-dev"><span class="bg-ic">💻</span><b>PC</b><span class="bg-br">Chrome</span></div>
@@ -4122,7 +4125,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261203.1727" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261203.1731" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -4151,7 +4154,7 @@ async function renderAuth() {
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
       <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.<br>' : '') + '비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261203.1727" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261203.1731" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 총괄자 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
