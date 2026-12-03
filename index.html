@@ -3121,6 +3121,7 @@ async function viewPost(id) {
   catch (e) { document.getElementById('main').innerHTML = `<div class="page"><div class="subbar"><button class="back" data-act="back">${I('left')}</button></div><div class="empty">${esc(friendly(e))}</div></div>`; return; }
   const b = boardOf(p.board_id), win = S.winMap[p.id], mine = !!p.mine, admin = isAdminRole(S.me.role);
   API.touchRead({ id: p.id, title: p.title, board: b.name });   // 마지막 읽은 글 기록 (관리자 콘솔 회원 관리)
+  Badge.read(p.id);   // 이 글의 새 글 알림·아이콘 숫자 빠짐
   const imgs = p.images || [];
   document.getElementById('main').innerHTML = `<div class="page detail">
     <div class="subbar"><button class="back" data-act="back" aria-label="뒤로">${I('left')}</button><b class="sb-board">${esc(b.name)}</b><span class="spacer"></span>
@@ -3762,9 +3763,7 @@ const PW = { local: null, server: null, serverInfo: null, waiting: false };
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => {
   if (e.data && e.data.type === 'voy-push' && e.data.data && e.data.data.test && PW.waiting) { PW.arrived = true; pwRender(); }
   if (e.data && e.data.type === 'voy-push' && e.data.data && /research/.test(e.data.data.url || '') && S.me) refreshResearch();
-  if (e.data && e.data.type === 'voy-push' && e.data.data && !e.data.data.test && S.me && document.hasFocus() && /post\//.test(e.data.data.url || '')) {   // 앱을 보고 있는 중에 새 글 → 화면 안 알림
-    toast('🔔 새 글이 올라왔어요\n' + String(e.data.data.body || '').slice(0, 40));
-  }   // 새 설문 시작 알림 → 배너·아이콘 숫자 즉시 갱신
+  // 새 설문 시작 알림 → 배너·아이콘 숫자 즉시 갱신 (새 글 알림은 앱을 보고 있어도 휴대폰 알림으로 표시됨)
 });
 /* 알림 서버(voy-push) 응답 해석 — 어디서 막혔는지 */
 function pushVerdict(r) {
@@ -3973,28 +3972,35 @@ function pushPromptHTML() {
     <div style="flex:1"><b style="color:var(--point,#e8590c)">${deny ? '알림이 차단되어 있어요' : '알림 허용이 필요해요'}</b><span style="color:var(--text2)">${deny ? '허용해야 새 글 알림을 받을 수 있어요' : '허용하면 새 글이 올라올 때 🔔 알려드려요'}</span></div>
     <button class="btn primary sm" data-act="${deny ? 'push-help' : 'push-on'}">${deny ? '허용 방법' : '허용하기'}</button><button class="icon-x" data-act="push-later" aria-label="닫기">${I('x', 16)}</button></div>`;
 }
-/* 앱 아이콘 배지: 보고 있으면 지우고, 백그라운드(창 최소화 등)에서는 새 글 수를 표시 */
+/* 앱 아이콘 배지: 새 글은 '그 글을 열어 읽을 때까지' 숫자·알림이 남음 (앱을 열어 두기만 해서는 지워지지 않음)
+   숫자 계산은 서비스워커(sw.js)가 담당 — 화면은 '읽음'과 '설문 수'만 알려줌 */
+async function swPost(msg) {
+  try { const c = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (c) return c.postMessage(msg);
+    const r = await swReg(); r && r.active && r.active.postMessage(msg); } catch (e) {}
+}
 const Badge = {
   key: 'voy_last_post',
   last() { try { return +localStorage.getItem(this.key) || 0; } catch (e) { return 0; } },
-  async seen() {
+  async seen() {   // 앱 화면이 보일 때: 숫자를 지우지 않고 현재 상태로 다시 맞춤
     try { const top = (await API.latestPosts(1))[0]; if (top) localStorage.setItem(this.key, String(Math.max(top.id, this.last()))); } catch (e) {}
-    this.apply();   // 새 글 숫자는 지우고, 참여 안 한 설문 수만 남김
-    navigator.serviceWorker?.controller?.postMessage({ type: 'clear-badge', keep: this.surveys.length });
-    /* 안드로이드: 아이콘 숫자 = 알림창에 남아 있는 알림 수 → 앱을 열면 VOY 알림을 모두 닫아 숫자도 지움 */
-    try { const r = await navigator.serviceWorker?.getRegistration?.();
-      if (r && r.getNotifications) (await r.getNotifications()).forEach(n => { try { if (/^voy-post-/.test(n.tag || '')) n.close(); } catch (e) {} });   // 새 글 알림만 닫음 — 테스트 알림은 그대로 둠
-    } catch (e) {}
+    swPost({ type: 'sync', keep: this.surveys.length });
+  },
+  read(id) {   // 글을 열어 읽음 → 그 글의 알림·숫자만 빠짐
+    if (!id) return;
+    swPost({ type: 'read-post', id: String(id) });
+    (async () => { try { const r = await navigator.serviceWorker?.getRegistration?.(); if (r && r.getNotifications) (await r.getNotifications({ tag: 'voy-post-' + id })).forEach(n => n.close()); } catch (e) {} })();
   },
   surveys: [],
   /* 아이콘 숫자 = (안 읽은 새 글) + (참여 안 한 진행 중 설문) */
   apply(posts = 0) {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) return swPost({ type: 'sync', keep: this.surveys.length });   // 알림 엔진이 숫자 관리
     const n = posts + this.surveys.length;
-    try { if (n > 0) navigator.setAppBadge?.(n).catch(() => {}); else navigator.clearAppBadge?.().catch(() => {}); } catch (e) {}
+    try { if (n > 0) navigator.setAppBadge?.(n).catch(() => {}); } catch (e) {}
   },
   async setSurveys(ids) {
     this.surveys = ids || []; this.apply();
-    navigator.serviceWorker?.controller?.postMessage({ type: 'survey-count', keep: this.surveys.length });
+    swPost({ type: 'sync', keep: this.surveys.length });
     try { const r = await navigator.serviceWorker?.getRegistration?.(); if (!r || !r.getNotifications) return;
       const open = await r.getNotifications();
       /* 참여했거나 마감된 설문 알림은 닫음 → 안드로이드 아이콘 숫자도 함께 줄어듦 */
@@ -4012,7 +4018,7 @@ const Badge = {
     } catch (e) {}
   },
   async poll() {
-    if (!S.me || !document.hidden) return;
+    if (!S.me || !document.hidden || (navigator.serviceWorker && navigator.serviceWorker.controller)) return;   // 알림 엔진이 있으면 푸시로 처리
     try { const last = this.last(); if (!last) return;
       const n = (await API.latestPosts(50)).filter(p => p.id > last && !p.mine).length;
       if (n) this.apply(n);
@@ -4044,7 +4050,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261203.1211" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261203.1344" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -4073,7 +4079,7 @@ async function renderAuth() {
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
       <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.' : '<span class="must-warn">⚠ 지금은 브라우저 화면이에요. <b>위에서 VOY™ 앱을 설치</b>한 뒤<br>설치된 아이콘으로 열어야 알림을 받을 수 있어요.</span>') + '<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261203.1211" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261203.1344" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 총괄자 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
