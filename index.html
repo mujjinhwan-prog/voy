@@ -2716,7 +2716,7 @@ function shell(inner, tab, fab = true) {
     <header class="top"><div class="top-row">
       <div class="brand" data-act="home"><img class="logo-img" src="icons/voy-mark.png?v=2" alt="VOY"><div class="brand-txt"><small>Voice of</small><b>YUHAN</b></div></div>
       ${roomSwitchHTML()}
-      <div class="top-pill" data-act="go" data-to="#/me" title="${monthLabel(curMonth())} 이달의 닉네임 · 내 정보"><span class="tp-m">${monthLabel(curMonth(), true)}</span><b>${esc(me.nickname)}</b></div>
+      <div class="top-pill" data-act="go" data-to="#/me" title="${monthLabel(curMonth())} 이달의 닉네임 · 내 정보"><span class="tp-m">20${curMonth().slice(0, 2)}.${+curMonth().slice(2)}월</span><b>${esc(me.nickname)}</b></div>
 </div>
       <nav class="ql-strip" id="qlStrip" aria-label="바로가기">${QL.stripHTML()}</nav>
     </header>
@@ -4083,7 +4083,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261203.1426" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261203.1435" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -4112,7 +4112,7 @@ async function renderAuth() {
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
       <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.' : '<span class="must-warn">⚠ 지금은 브라우저 화면이에요. <b>위에서 VOY™ 앱을 설치</b>한 뒤<br>설치된 아이콘으로 열어야 알림을 받을 수 있어요.</span>') + '<br>비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261203.1426" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261203.1435" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 총괄자 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
