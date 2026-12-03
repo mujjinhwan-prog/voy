@@ -954,8 +954,8 @@ function memberKind(u) { return !u ? '' : u.role === 'super' ? 'admin' : u.role 
 const KIND_LABEL = { admin: '최고관리자', e_admin: 'e_admin (ETC)', o_admin: 'o_admin (OTC)', cross: '통합 회원', member: '회원' };
 const orgOf = x => (x && x.org === 'otc') ? 'otc' : 'etc';
 const orgsOf = x => (x && Array.isArray(x.orgs) && x.orgs.length) ? x.orgs : ['etc', 'otc'];
-const PERMS = [['posts', '게시글'], ['comments', '댓글'], ['members', '회원'], ['rank', '순위·점수'], ['events', '이벤트'], ['popups', '팝업'], ['research', '리서치'], ['settings', '설정']];
-function hasPerm(pr, k) { return !!pr && (pr.role === 'super' || (pr.role === 'admin' && Array.isArray(pr.perms) && pr.perms.includes(k))); }
+const PERMS = [['posts', '게시글'], ['comments', '댓글'], ['rank', '순위·점수'], ['events', '이벤트'], ['popups', '팝업'], ['research', '리서치'], ['settings', '설정']];
+function hasPerm(pr, k) { return !!pr && (pr.role === 'super' || (k !== 'members' && pr.role === 'admin' && Array.isArray(pr.perms) && pr.perms.includes(k))); }   // 회원(실명) 관리는 최고관리자만
 function surveyStatus(sv) {
   if (!sv || !sv.title || !(sv.questions || []).length) return 'draft';
   if (sv.manual_status === 'forceOpen') return 'open';
@@ -1032,6 +1032,43 @@ async function checkUpload(file, allow) {   // allow: 허용할 MIME 목록 → 
   if (!t || !allow.includes(t)) throw new Error('파일 내용이 올바른 형식이 아니에요 (이름만 바꾼 파일은 올릴 수 없어요)');
   if (t === 'application/pdf') { const r = await pdfRisk(file); if (r) throw new Error('보안상 스크립트·자동 실행·숨은 파일이 들어 있는 PDF는 올릴 수 없어요 (\u2018인쇄 → PDF로 저장\u2019 후 다시 올려 주세요)'); }
   return t;
+}
+/* ── 익명 보호: 업로드 파일에 숨은 개인 정보 지우기 ── */
+function rndId() { try { return crypto.randomUUID(); } catch (e) { const a = new Uint8Array(16); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); } }
+/* 원본 사진을 같은 크기로 다시 그려 저장 → 촬영 위치(GPS)·기기·촬영자 등 EXIF 정보가 모두 빠짐 (방향은 화면에 보이는 그대로) */
+function cleanOriginal(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const png = file.type === 'image/png', ctx = c.getContext('2d');
+      if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.drawImage(img, 0, 0); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(new File([b], png ? 'photo.png' : 'photo.jpg', { type: png ? 'image/png' : 'image/jpeg' })) : reject(new Error('이미지 변환 실패')), png ? 'image/png' : 'image/jpeg', 0.92);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('이미지를 읽을 수 없어요')); };
+    img.src = url;
+  });
+}
+/* PDF 속 작성자·제목·회사·만든 프로그램·XMP 정보 제거 (pdf-lib, 첨부할 때만 불러옴) */
+function loadPdfLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+    sc.integrity = 'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI'; sc.crossOrigin = 'anonymous';
+    sc.onload = () => window.PDFLib ? res(window.PDFLib) : rej(new Error('PDF 처리 모듈 오류')); sc.onerror = () => rej(new Error('PDF 처리 모듈을 불러오지 못했어요 (인터넷 연결 확인)')); document.head.appendChild(sc); });
+}
+async function scrubPdf(file) {
+  const L = await loadPdfLib();
+  let doc;
+  try { doc = await L.PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false }); }
+  catch (e) { throw new Error('이 PDF는 열 수 없어요 (암호·손상). PDF를 열어 \u2018인쇄 → PDF로 저장\u2019 한 파일로 다시 올려 주세요'); }
+  try {
+    const info = doc.getInfoDict ? doc.getInfoDict() : null;
+    if (info) ['Title', 'Author', 'Subject', 'Keywords', 'Creator', 'Producer', 'CreationDate', 'ModDate', 'Company', 'SourceModified', 'Manager'].forEach(k => { try { info.delete(L.PDFName.of(k)); } catch (x) {} });
+    try { doc.catalog.delete(L.PDFName.of('Metadata')); } catch (x) {}
+  } catch (e) {}
+  const out = await doc.save();
+  return new File([out], file.name, { type: 'application/pdf' });
 }
 function compressImage(file, maxPx, quality) {
   return new Promise((resolve, reject) => {
@@ -1545,9 +1582,10 @@ const API = {
     if (kind === 'image') {   // 화면용(압축) + 원본(다운로드용) 함께 저장
       const orig = file, small = await compressImage(file, LOCAL ? 1000 : 1600, LOCAL ? 0.72 : 0.82);
       const r = await this._put(small, 'image');
-      if (!LOCAL && orig !== small && orig.size > small.size * 1.15 && orig.size <= 25 * 1048576) { try { const o = await this._put(orig, 'image'); r.orig = o.url; r.orig_path = o.path; r.orig_size = orig.size; r.name = orig.name; } catch (e) {} }
+      if (!LOCAL && orig !== small && orig.size > small.size * 1.15 && orig.size <= 25 * 1048576) { try { const clean = await cleanOriginal(orig); const o = await this._put(clean, 'image'); r.orig = o.url; r.orig_path = o.path; r.orig_size = clean.size; r.name = 'VOY_사진.' + (clean.type === 'image/png' ? 'png' : 'jpg'); } catch (e) {} }
       return r;
     }
+    if (kind === 'pdf' && !LOCAL) file = await scrubPdf(file);   // 작성자·회사·프로그램 등 숨은 정보 제거
     return this._put(file, kind);
   },
   /* 링크 페이지의 제목·대표 사진(og:image) 가져오기 — microlink 무료 API (실패하면 빈 값) */
@@ -1579,10 +1617,10 @@ const API = {
     }
     const mime = await checkUpload(file, kind === 'pdf' ? ['application/pdf'] : ['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
     if (LOCAL) return { url: await fileToDataURL(file), name: file.name, size: file.size };
-    const path = `${this.uid}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${SAFE_EXT[mime]}`;   // 확장자·형식은 판별 결과로 고정
+    const path = `u/${rndId()}.${SAFE_EXT[mime]}`;   // 익명 보호: 사람별 폴더·시각을 주소에 남기지 않음 (확장자·형식은 판별 결과로 고정)
     must(await sb.storage.from('voy-files').upload(path, file, { contentType: mime, upsert: false }));
     const { data } = sb.storage.from('voy-files').getPublicUrl(path);
-    return { url: data.publicUrl, name: file.name, size: file.size, path };
+    return { url: data.publicUrl, name: kind === 'image' ? 'VOY_사진.' + SAFE_EXT[mime] : file.name, size: file.size, path };   // 사진 파일 이름(실명·날짜가 들어가기 쉬움)은 남기지 않음
   },
 
   /* =================== 관리자 =================== */
@@ -3196,7 +3234,7 @@ async function viewWrite(editId) {
     <div class="panel">
       <label class="lbl">제목</label><input id="wtitle" maxlength="100" placeholder="제목을 입력해주세요" value="${esc(W.title)}">
       <label class="lbl">내용</label><textarea id="wbody" rows="10" placeholder="현장의 목소리를 자유롭게 들려주세요" style="min-height:220px">${esc(W.body)}</textarea>
-      <div class="w-warn">${I('alert', 16)}<span>비방·허위 정보·회사 기밀·개인정보가 포함된 글은 관리자에 의해 삭제될 수 있습니다.</span></div>
+      <div class="w-warn">${I('alert', 16)}<span>비방·허위 정보·회사 기밀·개인정보가 포함된 글은 관리자에 의해 삭제될 수 있습니다.<br><small style="font-weight:500">사진의 위치·기기 정보와 PDF의 작성자 정보는 자동으로 지워져요. PDF 파일 이름·내용에 본인 이름이 있으면 바꿔서 올려 주세요.</small></span></div>
     </div>
     <button class="attach" data-act="w-link"><div class="ai">${I('link', 20)}</div><div><b>링크 첨부</b><small>외부 링크를 첨부할 수 있어요</small></div></button>
     <div class="attach-extra" id="wlinkbox"></div>
@@ -3776,7 +3814,7 @@ async function pwRender() {
     if (ok === true) h += `<div class="pw-done">✅ 모든 점검 완료 — 새 글이 올라오면 이 기기로 알림이 와요.<br><small>· 알림을 받을 다른 기기(PC·휴대폰)에서도 각각 한 번씩 켜 주세요.<br>· <b>내가 쓴 글은 나에게 알림이 오지 않아요</b> (다른 사람 글만).<br>· VOY™ 화면을 보고 있는 동안에는 알림 대신 피드에 바로 보여요.</small></div>`;
   } else h += step(6, null, '서버 → 기기 실제 알림 테스트', '');
   h += `<details class="pw-more"><summary>기기·브라우저별 자세한 설정 방법</summary><p class="hint">${esc(pushEnvName())} 기준으로 열려요.</p><button type="button" class="btn sm" data-act="push-help">설정 방법 열기</button></details>
-    <p class="hint pw-diag">점검: ${esc(pushEnvName())} · 권한 ${st.perm === 'granted' ? '허용' : st.perm === 'denied' ? '차단' : st.perm === 'x' ? '미지원' : '미설정'} · 서비스워커 ${st.reg ? '정상' : '없음'} · 연결 ${st.sub ? '있음' : '없음'} · 기록 ${st.flag ? '켜짐' : '없음'}${PW.serverInfo ? ` · 서버등록 ${PW.serverInfo.subs}대` : ''} · v261203.1004</p>`;
+    <p class="hint pw-diag">점검: ${esc(pushEnvName())} · 권한 ${st.perm === 'granted' ? '허용' : st.perm === 'denied' ? '차단' : st.perm === 'x' ? '미지원' : '미설정'} · 서비스워커 ${st.reg ? '정상' : '없음'} · 연결 ${st.sub ? '있음' : '없음'} · 기록 ${st.flag ? '켜짐' : '없음'}${PW.serverInfo ? ` · 서버등록 ${PW.serverInfo.subs}대` : ''} · v261203.1014</p>`;
   box.innerHTML = `<p class="hint" style="margin:0 0 10px">위에서부터 하나씩 확인해요. <b>!</b> 표시된 단계의 버튼을 누르면 다음으로 넘어가요.</p>` + h;
 }
 async function pwAct(act, t) {
@@ -3810,7 +3848,7 @@ async function pushDiag(extra) {
   const el = document.getElementById('pushDiag'); if (!el || !pushSupported()) return;
   let reg = null, sub = null; try { reg = await swReg(); sub = reg && await reg.pushManager.getSubscription(); } catch (e) {}
   let flag = ''; try { flag = localStorage.getItem(PUSH_FLAG) || ''; } catch (e) {}
-  el.textContent = (extra ? extra + ' · ' : '') + `점검: ${pushEnvName()} · 권한 ${Notification.permission === 'granted' ? '허용' : Notification.permission === 'denied' ? '차단' : '미설정'} · 서비스워커 ${reg ? '정상' : '없음'} · 기기 연결 ${sub ? '있음' : '없음'} · 기록 ${flag === '1' ? '켜짐' : '없음'} · v261203.1004`;
+  el.textContent = (extra ? extra + ' · ' : '') + `점검: ${pushEnvName()} · 권한 ${Notification.permission === 'granted' ? '허용' : Notification.permission === 'denied' ? '차단' : '미설정'} · 서비스워커 ${reg ? '정상' : '없음'} · 기기 연결 ${sub ? '있음' : '없음'} · 기록 ${flag === '1' ? '켜짐' : '없음'} · v261203.1014`;
 }
 function sameKey(sub) {
   try { const k = sub.options && sub.options.applicationServerKey; if (!k) return true;
@@ -3969,7 +4007,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261203.1004" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261203.1014" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -3998,7 +4036,7 @@ async function renderAuth() {
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
       <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.' : '<span class="must-warn">⚠ 지금은 브라우저 화면이에요. <b>위에서 VOY™ 앱을 설치</b>한 뒤<br>설치된 아이콘으로 열어야 알림을 받을 수 있어요.</span>') + '<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261203.1004" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261203.1014" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 통합 회원 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;

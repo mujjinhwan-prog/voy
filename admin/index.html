@@ -769,8 +769,8 @@ function memberKind(u) { return !u ? '' : u.role === 'super' ? 'admin' : u.role 
 const KIND_LABEL = { admin: '최고관리자', e_admin: 'e_admin (ETC)', o_admin: 'o_admin (OTC)', cross: '통합 회원', member: '회원' };
 const orgOf = x => (x && x.org === 'otc') ? 'otc' : 'etc';
 const orgsOf = x => (x && Array.isArray(x.orgs) && x.orgs.length) ? x.orgs : ['etc', 'otc'];
-const PERMS = [['posts', '게시글'], ['comments', '댓글'], ['members', '회원'], ['rank', '순위·점수'], ['events', '이벤트'], ['popups', '팝업'], ['research', '리서치'], ['settings', '설정']];
-function hasPerm(pr, k) { return !!pr && (pr.role === 'super' || (pr.role === 'admin' && Array.isArray(pr.perms) && pr.perms.includes(k))); }
+const PERMS = [['posts', '게시글'], ['comments', '댓글'], ['rank', '순위·점수'], ['events', '이벤트'], ['popups', '팝업'], ['research', '리서치'], ['settings', '설정']];
+function hasPerm(pr, k) { return !!pr && (pr.role === 'super' || (k !== 'members' && pr.role === 'admin' && Array.isArray(pr.perms) && pr.perms.includes(k))); }   // 회원(실명) 관리는 최고관리자만
 function surveyStatus(sv) {
   if (!sv || !sv.title || !(sv.questions || []).length) return 'draft';
   if (sv.manual_status === 'forceOpen') return 'open';
@@ -847,6 +847,43 @@ async function checkUpload(file, allow) {   // allow: 허용할 MIME 목록 → 
   if (!t || !allow.includes(t)) throw new Error('파일 내용이 올바른 형식이 아니에요 (이름만 바꾼 파일은 올릴 수 없어요)');
   if (t === 'application/pdf') { const r = await pdfRisk(file); if (r) throw new Error('보안상 스크립트·자동 실행·숨은 파일이 들어 있는 PDF는 올릴 수 없어요 (\u2018인쇄 → PDF로 저장\u2019 후 다시 올려 주세요)'); }
   return t;
+}
+/* ── 익명 보호: 업로드 파일에 숨은 개인 정보 지우기 ── */
+function rndId() { try { return crypto.randomUUID(); } catch (e) { const a = new Uint8Array(16); crypto.getRandomValues(a); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); } }
+/* 원본 사진을 같은 크기로 다시 그려 저장 → 촬영 위치(GPS)·기기·촬영자 등 EXIF 정보가 모두 빠짐 (방향은 화면에 보이는 그대로) */
+function cleanOriginal(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const png = file.type === 'image/png', ctx = c.getContext('2d');
+      if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.drawImage(img, 0, 0); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(new File([b], png ? 'photo.png' : 'photo.jpg', { type: png ? 'image/png' : 'image/jpeg' })) : reject(new Error('이미지 변환 실패')), png ? 'image/png' : 'image/jpeg', 0.92);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('이미지를 읽을 수 없어요')); };
+    img.src = url;
+  });
+}
+/* PDF 속 작성자·제목·회사·만든 프로그램·XMP 정보 제거 (pdf-lib, 첨부할 때만 불러옴) */
+function loadPdfLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+    sc.integrity = 'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI'; sc.crossOrigin = 'anonymous';
+    sc.onload = () => window.PDFLib ? res(window.PDFLib) : rej(new Error('PDF 처리 모듈 오류')); sc.onerror = () => rej(new Error('PDF 처리 모듈을 불러오지 못했어요 (인터넷 연결 확인)')); document.head.appendChild(sc); });
+}
+async function scrubPdf(file) {
+  const L = await loadPdfLib();
+  let doc;
+  try { doc = await L.PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false }); }
+  catch (e) { throw new Error('이 PDF는 열 수 없어요 (암호·손상). PDF를 열어 \u2018인쇄 → PDF로 저장\u2019 한 파일로 다시 올려 주세요'); }
+  try {
+    const info = doc.getInfoDict ? doc.getInfoDict() : null;
+    if (info) ['Title', 'Author', 'Subject', 'Keywords', 'Creator', 'Producer', 'CreationDate', 'ModDate', 'Company', 'SourceModified', 'Manager'].forEach(k => { try { info.delete(L.PDFName.of(k)); } catch (x) {} });
+    try { doc.catalog.delete(L.PDFName.of('Metadata')); } catch (x) {}
+  } catch (e) {}
+  const out = await doc.save();
+  return new File([out], file.name, { type: 'application/pdf' });
 }
 function compressImage(file, maxPx, quality) {
   return new Promise((resolve, reject) => {
@@ -1360,9 +1397,10 @@ const API = {
     if (kind === 'image') {   // 화면용(압축) + 원본(다운로드용) 함께 저장
       const orig = file, small = await compressImage(file, LOCAL ? 1000 : 1600, LOCAL ? 0.72 : 0.82);
       const r = await this._put(small, 'image');
-      if (!LOCAL && orig !== small && orig.size > small.size * 1.15 && orig.size <= 25 * 1048576) { try { const o = await this._put(orig, 'image'); r.orig = o.url; r.orig_path = o.path; r.orig_size = orig.size; r.name = orig.name; } catch (e) {} }
+      if (!LOCAL && orig !== small && orig.size > small.size * 1.15 && orig.size <= 25 * 1048576) { try { const clean = await cleanOriginal(orig); const o = await this._put(clean, 'image'); r.orig = o.url; r.orig_path = o.path; r.orig_size = clean.size; r.name = 'VOY_사진.' + (clean.type === 'image/png' ? 'png' : 'jpg'); } catch (e) {} }
       return r;
     }
+    if (kind === 'pdf' && !LOCAL) file = await scrubPdf(file);   // 작성자·회사·프로그램 등 숨은 정보 제거
     return this._put(file, kind);
   },
   /* 링크 페이지의 제목·대표 사진(og:image) 가져오기 — microlink 무료 API (실패하면 빈 값) */
@@ -1394,10 +1432,10 @@ const API = {
     }
     const mime = await checkUpload(file, kind === 'pdf' ? ['application/pdf'] : ['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
     if (LOCAL) return { url: await fileToDataURL(file), name: file.name, size: file.size };
-    const path = `${this.uid}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${SAFE_EXT[mime]}`;   // 확장자·형식은 판별 결과로 고정
+    const path = `u/${rndId()}.${SAFE_EXT[mime]}`;   // 익명 보호: 사람별 폴더·시각을 주소에 남기지 않음 (확장자·형식은 판별 결과로 고정)
     must(await sb.storage.from('voy-files').upload(path, file, { contentType: mime, upsert: false }));
     const { data } = sb.storage.from('voy-files').getPublicUrl(path);
-    return { url: data.publicUrl, name: file.name, size: file.size, path };
+    return { url: data.publicUrl, name: kind === 'image' ? 'VOY_사진.' + SAFE_EXT[mime] : file.name, size: file.size, path };   // 사진 파일 이름(실명·날짜가 들어가기 쉬움)은 남기지 않음
   },
 
   /* =================== 관리자 =================== */
@@ -2200,7 +2238,7 @@ function renderLogin(msg) {
   root.innerHTML = `<div class="login"><form class="box" id="lf"><div class="logo">${I('shield', 26)}</div><h1>관리자 콘솔</h1><p class="hint" style="margin-bottom:10px">Voice of YUHAN · 관리자 아이디로 로그인하세요</p>
     <label class="lbl">관리자 아이디</label><input id="lid" autocomplete="username" autocapitalize="off" placeholder="admin">
     <label class="lbl">비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
-    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261203.1004</p>
+    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261203.1014</p>
     <div class="err-msg" id="lerr">${esc(msg || '')}</div><button class="btn primary block" id="lbtn">로그인</button>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · 관리자 콘솔은 <b>admin / admin1234</b>만 들어올 수 있어요</p><p class="hint" style="text-align:center"><a href="#" id="lreset">로그인이 안 되면: 데모 데이터 초기화</a></p>` : ''}
     <p class="hint" style="text-align:center;margin-top:14px"><a href="${USER_PAGE_URL}">← 커뮤니티로 이동</a></p></form></div>`;
