@@ -208,16 +208,16 @@ select.mem-sel[data-mem-unit]{min-width:84px;font-weight:700}select.mem-sel.unit
 .pills button{padding:8px 14px;border-radius:99px;font-size:13px;font-weight:700;color:var(--text2);background:var(--surface2)}
 .pills button.on{background:var(--accent);color:var(--accent-ink)}
 .tbl-wrap{overflow-x:auto;margin:0 -26px;border-top:1px solid var(--border)}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{background:var(--surface2);color:var(--text2);font-weight:600;font-size:13px;text-align:left;padding:13px 14px;white-space:nowrap}
-td{padding:14px;border-bottom:1px solid var(--border);vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{background:var(--surface2);color:var(--text2);font-weight:600;font-size:12.5px;text-align:left;padding:11px 8px;white-space:nowrap}
+td{padding:10px 8px;border-bottom:1px solid var(--border);vertical-align:middle}
 tr:hover td{background:color-mix(in srgb,var(--surface2) 45%,transparent)}
 th:first-child,td:first-child{padding-left:26px}
 th:last-child,td:last-child{padding-right:26px}
 td.num,th.num{text-align:center;font-variant-numeric:tabular-nums}
 td.dim{color:var(--muted)}
 td.b{font-weight:800}
-td.tt{max-width:420px;font-weight:700;cursor:pointer}
+td.tt{max-width:360px;min-width:140px;font-weight:700;cursor:pointer}
 td.tt span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 td.tt:hover span{color:var(--accent)}
 td.txt{max-width:460px}
@@ -229,7 +229,7 @@ td.txt span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:now
 .status-blocked{color:var(--danger);font-size:12px;font-weight:800}
 .c-like{color:var(--like);font-weight:700}.c-dis{color:var(--dislike);font-weight:700}.c-cmt{color:var(--cmt);font-weight:700}.c-acc{color:var(--accent);font-weight:700}
 .score{display:inline-block;background:var(--surface2);padding:3px 10px;border-radius:99px;font-weight:800;font-size:13px;white-space:nowrap}
-.acts{display:flex;gap:4px;justify-content:center}
+.acts{display:flex;gap:2px;justify-content:center}
 .ib{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--text2)}
 .ib:hover{background:var(--surface2)}
 .ib.del{color:var(--danger)}
@@ -2265,7 +2265,7 @@ function renderLogin(msg) {
   root.innerHTML = `<div class="login"><form class="box" id="lf"><div class="logo">${I('shield', 26)}</div><h1>관리자 콘솔</h1><p class="hint" style="margin-bottom:10px">Voice of YUHAN · 관리자 아이디로 로그인하세요</p>
     <label class="lbl">관리자 아이디</label><input id="lid" autocomplete="username" autocapitalize="off" placeholder="admin">
     <label class="lbl">비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
-    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261204.0134</p>
+    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261204.0530</p>
     <div class="err-msg" id="lerr">${esc(msg || '')}</div><button class="btn primary block" id="lbtn">로그인</button>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · 관리자 콘솔은 <b>admin / admin1234</b>만 들어올 수 있어요</p><p class="hint" style="text-align:center"><a href="#" id="lreset">로그인이 안 되면: 데모 데이터 초기화</a></p>` : ''}
     <p class="hint" style="text-align:center;margin-top:14px"><a href="${USER_PAGE_URL}">← 커뮤니티로 이동</a></p></form></div>`;
@@ -2384,13 +2384,12 @@ function postCols() {
     { k: 'board', l: '게시판', v: p => boardOf(p.board_id).name, cls: 'nowrap' },
     { k: 'nick', l: '닉네임', v: p => p.author_nickname, cls: 'b nowrap' },
     { k: 'name', l: '성명 🔒', sup: true, v: p => (P[p.user_id] || {}).real_name || (p.user_id ? '' : '탈퇴'), cls: 'nowrap' },
-    { k: 'emp', l: '사번 🔒', sup: true, v: p => (P[p.user_id] || {}).emp_no, cls: 'mono' },
     { k: 'dept', l: '소속 🔒', sup: true, v: p => p.author_dept, r: p => pill(p.author_dept) },
     { k: 'title', l: '제목', v: p => p.title, cls: 'tt', r: p => `<span data-act="preview" data-id="${p.id}">${p.is_pinned ? '📌 ' : ''}${esc(p.title)}</span>` },
     { k: 'like', l: I('heart', 16), v: p => p.like_count, cls: 'num c-like', ns: true },
     { k: 'cmt', l: I('msg', 16), v: p => p.comment_count, cls: 'num c-cmt', ns: true },
     { k: 'score', l: '점수', v: p => scoreOf(p, w), cls: 'num', ns: true, r: p => `<span class="score">${scoreOf(p, w)}점</span>` },
-    { k: 'at', l: '작성일시', v: p => p.created_at, s: p => fmtDT(p.created_at), r: p => dtCell(p.created_at) },
+    { k: 'at', l: '작성일시', v: p => p.created_at, s: p => fmtDT(p.created_at), r: p => dtCell2(p.created_at) },
     { k: 'act', l: '관리', nosort: true, ns: true, v: () => '', r: p => `<div class="acts"><button class="ib ${p.is_pinned ? 'on' : ''}" title="공지 고정" data-act="pin" data-id="${p.id}">${I('pin', 16)}</button><button class="ib" title="수정" data-act="edit-post" data-id="${p.id}">${I('edit', 16)}</button><button class="ib del" title="삭제" data-act="del-post" data-id="${p.id}">${I('trash', 16)}</button></div>` }
   ];
 }
@@ -2462,11 +2461,10 @@ function pageComments(c) {
     { k: 'seq', l: '이번달', v: x => x.month_seq, cls: 'num c-acc' },
     { k: 'nick', l: '닉네임', v: x => x.author_nickname, cls: 'b nowrap' },
     { k: 'name', l: '성명 🔒', sup: true, v: x => (P[x.user_id] || {}).real_name, cls: 'nowrap' },
-    { k: 'emp', l: '사번 🔒', sup: true, v: x => (P[x.user_id] || {}).emp_no, cls: 'mono' },
     { k: 'dept', l: '소속 🔒', sup: true, v: x => x.author_dept, r: x => pill(x.author_dept) },
     { k: 'body', l: '댓글 내용', v: x => x.body, cls: 'txt', r: x => `<span title="${esc(x.body)}">${(x.images || []).length ? x.images.map(i => `<a href="${esc(i.url)}" target="_blank"><img src="${esc(i.url)}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:4px"></a>`).join('') : ''}${esc(x.body)}</span>` },
     { k: 'post', l: '원문 게시글', v: x => (postMap[x.post_id] || {}).title, cls: 'txt', r: x => { const p = postMap[x.post_id]; return p ? `<a href="${USER_PAGE_URL}#/post/${p.id}" target="_blank" class="c-acc" style="text-decoration:none">${esc(p.title)}</a>` : '<span class="dim">삭제됨</span>'; } },
-    { k: 'at', l: '작성일시', v: x => x.created_at, s: x => fmtDT(x.created_at), r: x => dtCell(x.created_at) },
+    { k: 'at', l: '작성일시', v: x => x.created_at, s: x => fmtDT(x.created_at), r: x => dtCell2(x.created_at) },
     { k: 'act', l: '관리', nosort: true, ns: true, v: () => '', r: x => `<div class="acts"><button class="ib" data-act="edit-cmt" data-id="${x.id}">${I('edit', 16)}</button><button class="ib del" data-act="del-cmt" data-id="${x.id}">${I('trash', 16)}</button></div>` }
   ]), { sel: true, empty: '댓글이 없습니다' });
   c.innerHTML = `${statsC([['전체 댓글', period.length, '건', 'msg'], ['댓글 작성자', new Set(period.map(x => x.user_id).filter(Boolean)).size, '명', 'users'], ['댓글 있는 게시글', new Set(period.map(x => x.post_id)).size, '건', 'doc']])}
