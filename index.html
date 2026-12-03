@@ -735,7 +735,8 @@ body:has(.policy) .theme-fab{display:none}
 .br-guide .bg-br.sf{background:#0a84ff}
 .br-guide .bg-head .bg-br{font-size:13px}
 .br-guide .bg-warn{grid-column:1/-1;margin:4px 0 0;color:#d9480f;font-weight:600;text-align:center;white-space:normal}.br-guide .bg-warn b{color:#d9480f}
-.must-warn{display:inline-block;margin-bottom:4px;color:#d9480f;font-weight:600}.must-warn b{color:#d9480f}
+.must-warn{display:inline-block;margin-bottom:4px;color:#d9480f;font-weight:600;line-height:1.6}
+.install.ok .inst-go b{color:var(--accent)}.must-warn b{color:#d9480f}
 @media(prefers-reduced-motion:reduce){.install.must .go{animation:none}}
 .install .go{margin-left:auto;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:13px;padding:8px 13px;border-radius:99px;white-space:nowrap}
 .steps{counter-reset:st;list-style:none;margin:6px 0 0}
@@ -2557,7 +2558,7 @@ function installCardHTML() {
   if (isStandalone()) return browserGuideHTML();   // 이미 앱(아이콘)으로 열린 상태 → 설치 카드는 빼고 브라우저 안내만 (다른 기기 설치용)
   const mob = Inst.env().mob;
   if (appInstalledHere()) return `<div class="install ok"><img src="icons/voy-192.png?v=4" alt="VOY™ 아이콘">
-    <div><b><span class="chk">✓</span>이 기기에 VOY™ 앱이 설치되어 있어요</b><small>${mob ? '홈 화면' : '바탕화면·시작 메뉴'}의 <b style="display:inline;font-size:inherit">VOY™ 아이콘</b>으로 열면 주소창 없이 앱 화면으로 열려요.</small>
+    <div><b><span class="chk">✓</span>이 기기에 VOY™ 앱이 설치되어 있어요</b><small class="inst-go">이 화면이 아니라 <b style="display:inline;font-size:inherit">설치된 VOY™ 웹앱으로 로그인하세요.</b><br>${mob ? '홈 화면' : '바탕화면·시작 메뉴'}의 VOY™ 아이콘을 눌러 열면 돼요.</small>
     <button type="button" class="re" data-act="reinstall">아이콘이 없나요? 다시 설치하기</button></div></div>
     ${browserGuideHTML()}`;
   return `<button class="install must" data-act="install" type="button"><img src="icons/voy-192.png?v=4" alt="VOY™ 아이콘">
@@ -4094,7 +4095,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261203.1659" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261203.1711" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -4121,9 +4122,9 @@ async function renderAuth() {
       </div>
       <div class="err-msg" id="aerr"></div>
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
-      <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.' : '<span class="must-warn">⚠ 지금은 브라우저 화면이에요. <b>위에서 VOY™ 앱을 설치</b>한 뒤<br>설치된 아이콘으로 열어야 알림을 받을 수 있어요.</span>') + '<br>비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.'}</p>
+      <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.' : '<span class="must-warn">⚠ 지금은 브라우저 화면이에요.<br>' + (appInstalledHere() ? '<b>설치된 VOY™ 앱 아이콘</b>으로 열어야' : '<b>위에서 VOY™ 앱을 설치</b>한 뒤 설치된 아이콘으로 열어야') + '<br>알림을 받을 수 있어요.</span>') + '<br>비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261203.1659" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261203.1711" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 총괄자 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
