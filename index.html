@@ -176,8 +176,9 @@ body{min-height:100vh}
   .page.write .subbar .back{width:34px;height:34px}
   .page.write .subbar b{font-size:17px}
   .page.write .w-bsel{font-size:12px;margin:0 0 5px!important;color:var(--muted)}
-  .page.write .w-boards{gap:6px;margin-bottom:8px}
-  .page.write .w-boards .chip{padding:5px 10px;font-size:12.5px;gap:4px}
+  .page.write .w-boards{gap:5px 4px;margin-bottom:8px}
+  .page.write .w-boards .chip{padding:.26em .6em!important;font-size:11.5px!important;gap:3px!important;line-height:1.3;border-radius:99px}
+  .page.write .w-boards .chip .dot,.page.write .w-boards .chip i{transform:scale(.8)}
   .page.write .panel{padding:12px 12px 10px}
   .page.write .w-row{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}
   .page.write .w-row .lbl{margin:0!important;font-size:14px;white-space:nowrap}
@@ -231,6 +232,13 @@ body{min-height:100vh}
 .top-row{gap:10px}
 .top-pill{flex:1 1 auto;min-width:0;max-width:300px;margin:0 auto;display:flex;align-items:center;justify-content:center;gap:7px;background:var(--main2-soft);border:1px solid color-mix(in srgb,var(--main2) 30%,transparent);color:var(--main2);padding:7px 12px;border-radius:99px;font-size:12.5px;white-space:nowrap;overflow:hidden}
 .top-pill b{color:var(--point);overflow:hidden;text-overflow:ellipsis}
+.top-row .top-pill{max-width:none;margin:0 0 0 auto;flex:0 1 auto;cursor:pointer}   /* 첫 글자 동그라미를 빼고 월·닉네임이 전부 보이게 (누르면 내 정보) */
+.top-row .top-pill b{overflow:visible;text-overflow:clip}
+.pw-rule{list-style:none;margin:6px 0 2px;padding:0;display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.pw-rule li::before{content:'○';display:inline-block;width:16px;font-weight:800}
+.pw-rule li.ok{color:var(--accent);font-weight:600}.pw-rule li.ok::before{content:'✓'}
+.pw-safe{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);font-size:12px;line-height:1.6;color:var(--text2)}
+.pw-match{font-size:12px;min-height:16px;margin-top:4px}.pw-match.ok{color:var(--accent);font-weight:600}.pw-match.bad{color:var(--danger,#d33)}
 .top-pill .tp-m{flex-shrink:0}
 @media(max-width:400px){.top-pill{font-size:11.5px;padding:6px 10px;gap:5px}}
 .toolbar #fmonth{flex:0 0 auto;width:108px;min-width:0;padding:0 24px 0 12px;font-size:13px;background-position:right 9px center}
@@ -1323,7 +1331,7 @@ const API = {
       return true; } catch (e) { return false; }
   },
   async changePassword(cur, next) {
-    if (String(next).length < 6) throw new Error('새 비밀번호는 6자 이상이어야 합니다.');
+    if (String(next).length < 8 || !/[^A-Za-z0-9가-힣\s]/.test(String(next))) throw new Error('새 비밀번호는 8자리 이상, !·@ 같은 특수문자를 포함해야 합니다.');
     if (cur === next) throw new Error('현재와 다른 비밀번호를 입력해주세요.');
     if (LOCAL) {
       const u = Local.db.users.find(x => x.id === this.uid);
@@ -2708,8 +2716,8 @@ function shell(inner, tab, fab = true) {
     <header class="top"><div class="top-row">
       <div class="brand" data-act="home"><img class="logo-img" src="icons/voy-mark.png?v=2" alt="VOY"><div class="brand-txt"><small>Voice of</small><b>YUHAN</b></div></div>
       ${roomSwitchHTML()}
-      <div class="top-pill" title="${monthLabel(curMonth())} 이달의 닉네임"><span class="tp-m">${monthLabel(curMonth(), true)}</span><b>${esc(me.nickname)}</b></div>
-      <button class="avatar sm" style="background:${avColor(me.nickname)}" data-act="go" data-to="#/me" aria-label="내 정보">${esc(me.nickname[0])}</button></div>
+      <div class="top-pill" data-act="go" data-to="#/me" title="${monthLabel(curMonth())} 이달의 닉네임 · 내 정보"><span class="tp-m">${monthLabel(curMonth(), true)}</span><b>${esc(me.nickname)}</b></div>
+</div>
       <nav class="ql-strip" id="qlStrip" aria-label="바로가기">${QL.stripHTML()}</nav>
     </header>
     <div class="cols"><main id="main">${inner}</main><aside class="ql-rail" id="qlRail" aria-label="바로가기">${QL.railHTML()}</aside></div>
@@ -3580,19 +3588,32 @@ function nickModal() {
     }
   });
 }
+/* 비밀번호 규칙: 8자리 이상 + 특수문자 포함 + 현재(초기) 비밀번호와 다름 */
+function pwRules(pw, cur) { pw = String(pw || ''); return { len: pw.length >= 8, sp: /[^A-Za-z0-9가-힣\s]/.test(pw), emp: !!pw && pw !== String(cur || '') }; }
 function pwModal(force, curPw) {
   openModal(`<div class="modal-head"><h3>${force ? '🔒 비밀번호를 바꿔주세요' : '비밀번호 변경'}</h3>${force ? '' : `<button class="icon-x" data-close>${I('x')}</button>`}</div>
-    <div class="modal-body">${force ? `<p class="hint" style="margin:0 0 4px">처음 로그인하셨네요! 초기 비밀번호(사번)는 다른 사람이 알 수 있어서, 나만 아는 비밀번호로 바꿔야 이용할 수 있어요.</p>` : ''}
+    <div class="modal-body">${force ? `<p class="hint" style="margin:0 0 4px">처음 로그인하셨네요! 초기 비밀번호(사번)는 다른 사람이 알 수 있어서, <b>나만 아는 비밀번호로 바꿔야</b> 이용할 수 있어요.<br>새 비밀번호는 <b>8자리 이상</b>, <b>! @ 같은 특수문자</b>를 꼭 넣어 주세요.</p>` : ''}
       <label class="lbl" ${curPw ? 'style="display:none"' : ''}>현재 비밀번호</label><input type="password" id="pw0" autocomplete="current-password" ${curPw ? 'style="display:none"' : ''}>
-      <label class="lbl">새 비밀번호 (6자 이상)</label><input type="password" id="pw1" autocomplete="new-password">
-      <label class="lbl">새 비밀번호 확인</label><input type="password" id="pw2" autocomplete="new-password"><div class="err-msg" id="pwerr"></div></div>
+      <label class="lbl">새 비밀번호</label><input type="password" id="pw1" autocomplete="new-password" placeholder="8자리 이상 · 특수문자 포함">
+      <ul class="pw-rule" id="pwrule"><li data-r="len">8자리 이상</li><li data-r="sp">특수문자 1개 이상 포함 (예: ! @ # $ % ^ &amp; *)</li><li data-r="emp">사번과 다른 비밀번호</li></ul>
+      <label class="lbl">새 비밀번호 확인</label><input type="password" id="pw2" autocomplete="new-password" placeholder="새 비밀번호를 한 번 더 입력"><div class="pw-match" id="pwmatch"></div><div class="err-msg" id="pwerr" style="min-height:0"></div>
+      <div class="pw-safe">🔐 비밀번호는 <b>복원할 수 없는 방식으로 암호화</b>되어 저장돼 <b>관리자도 알 수 없으며</b>, ISO 국제 보안 기준에 따라 철저히 보호됩니다.<br>비밀번호를 잊으셨다면 <b>영업기획팀(☎ 0886)</b>에 초기화를 요청해 주세요.</div></div>
     <div class="modal-foot">${force ? `<button class="btn ghost" id="pwout">로그아웃</button>` : `<button class="btn ghost" data-close>취소</button>`}<button class="btn primary" id="pwok">변경</button></div>`, {
     sticky: !!force,
     onMount(m, close) {
       if (curPw) m.querySelector('#pw0').value = curPw;
       const out = m.querySelector('#pwout'); if (out) out.onclick = async () => { close(); await API.signOut(); S.me = null; document.body.classList.remove('has-bnav'); location.hash = ''; renderAuth('login'); };
+      const chk = () => {   // 입력하는 동안 규칙 충족 여부를 바로 표시
+        const [a, b, c] = ['#pw0', '#pw1', '#pw2'].map(s => m.querySelector(s).value), r = pwRules(b, a);
+        m.querySelectorAll('#pwrule li').forEach(li => li.classList.toggle('ok', !!r[li.dataset.r]));
+        const mt = m.querySelector('#pwmatch'); mt.textContent = !c ? '' : b === c ? '✓ 비밀번호가 일치해요' : '비밀번호가 서로 달라요'; mt.className = 'pw-match ' + (c ? (b === c ? 'ok' : 'bad') : '');
+      };
+      m.querySelector('#pw1').oninput = chk; m.querySelector('#pw2').oninput = chk; chk();
+      setTimeout(() => m.querySelector('#pw1').focus(), 50);
       m.querySelector('#pwok').onclick = async e => {
-        const [a, b, c] = ['#pw0', '#pw1', '#pw2'].map(s => m.querySelector(s).value);
+        const [a, b, c] = ['#pw0', '#pw1', '#pw2'].map(s => m.querySelector(s).value), r = pwRules(b, a);
+        if (!r.len || !r.sp) return m.querySelector('#pwerr').textContent = '새 비밀번호는 8자리 이상, !·@ 같은 특수문자를 포함해야 해요.';
+        if (!r.emp) return m.querySelector('#pwerr').textContent = '사번(초기 비밀번호)과 다른 비밀번호를 입력해 주세요.';
         if (b !== c) return m.querySelector('#pwerr').textContent = '새 비밀번호가 서로 다릅니다.';
         busy(e.target, true);
         try { await API.changePassword(a, b); S.me = API.profile; close(); toast('비밀번호가 변경되었어요'); if (force) maybeShowPopups(); } catch (er) { m.querySelector('#pwerr').textContent = friendly(er); busy(e.target, false); }
@@ -4061,8 +4082,8 @@ function landingHTML() {
     <div class="box land-how"><div class="land-tabs" role="tablist">${tabs.map(([id, t]) => `<button type="button" role="tab" class="${id === def ? 'on' : ''}" data-ltab="${id}">${t}</button>`).join('')}</div>
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
-    <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261203.1359" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.</p>
+    <p class="ver-tag" title="v261203.1426" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -4089,9 +4110,9 @@ async function renderAuth() {
       </div>
       <div class="err-msg" id="aerr"></div>
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
-      <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.' : '<span class="must-warn">⚠ 지금은 브라우저 화면이에요. <b>위에서 VOY™ 앱을 설치</b>한 뒤<br>설치된 아이콘으로 열어야 알림을 받을 수 있어요.</span>') + '<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.'}</p>
+      <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.' : '<span class="must-warn">⚠ 지금은 브라우저 화면이에요. <b>위에서 VOY™ 앱을 설치</b>한 뒤<br>설치된 아이콘으로 열어야 알림을 받을 수 있어요.</span>') + '<br>비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261203.1359" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261203.1426" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 총괄자 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
