@@ -2616,7 +2616,7 @@ async function boot() {
     QL.init(settings.quicklinks, API.room); QL.bind(); QL.checkAuto(refreshQL);
   } catch (e) { root.innerHTML = `<div class="empty">${esc(friendly(e))}</div>`; return; }
   if (!S.me) { await splashOut(); return renderAuth(); }
-  API.touch(); await loadHidden(); await splashOut(); route(); Badge.start(); Badge.seen(); refreshResearch(); API.notifyDueSurveys();   // 예약 시작된 설문이 있으면 알림 발송(서버에서 1회만)
+  API.touch(); await loadHidden(); await splashOut(); route(); Badge.start(); Badge.seen(); refreshResearch(); pushAutoSync(); API.notifyDueSurveys();   // 예약 시작된 설문이 있으면 알림 발송(서버에서 1회만)
   if (S.me.must_change_pw) pwModal(true); else maybeShowPopups();
 }
 async function loadHidden() {
@@ -3621,6 +3621,18 @@ async function pushIsOn() {
     return !!sub;
   } catch (e) { try { return localStorage.getItem(PUSH_FLAG) === '1'; } catch (x) { return false; } }
 }
+/* 앱을 열 때마다 이 기기의 알림 연결을 서버에 다시 등록 — 재설치·데이터 삭제·키 변경으로 서버에 옛 연결만 남아
+   '보냈는데 안 오는' 상태를 자동으로 바로잡음 (알림 허용된 기기만, 사용자에게는 아무것도 묻지 않음) */
+async function pushAutoSync() {
+  try {
+    if (LOCAL || !pushSupported() || Notification.permission !== 'granted') return;
+    const reg = await swReg(); if (!reg) return;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && !sameKey(sub)) { try { await sub.unsubscribe(); } catch (e) {} sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC_KEY) });
+    await API.savePushSub(sub); localStorage.setItem(PUSH_FLAG, '1');
+  } catch (e) {}
+}
 /* 서비스워커(알림 엔진) 버전 표시 — 새 sw.js가 폰에 적용됐는지 확인용 */
 function swVerAsk() {
   try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ type: 'ver' });
@@ -4050,7 +4062,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261203.1344" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261203.1359" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -4079,7 +4091,7 @@ async function renderAuth() {
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
       <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.' : '<span class="must-warn">⚠ 지금은 브라우저 화면이에요. <b>위에서 VOY™ 앱을 설치</b>한 뒤<br>설치된 아이콘으로 열어야 알림을 받을 수 있어요.</span>') + '<br>비밀번호를 잊으셨다면 영업기획팀에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261203.1344" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261203.1359" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 총괄자 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
@@ -4100,7 +4112,7 @@ async function renderAuth() {
       try { sessionStorage.setItem('voy_splash', '1'); } catch (x) {}
       API.touch(); await Promise.all([loadHidden(), API.boards().then(b => { S.boards = b; }).catch(() => {}), new Promise(r => setTimeout(r, 2800))]);   // 내 방(ETC/OTC)의 카테고리
       QL.init(S.settings.quicklinks, API.room); refreshQL(); QL.checkAuto(refreshQL);
-      await splashOut(); location.hash = '#/feed'; route(); Badge.start(); Badge.seen(); refreshResearch();
+      await splashOut(); location.hash = '#/feed'; route(); Badge.start(); Badge.seen(); refreshResearch(); pushAutoSync();
       if (S.me.must_change_pw) pwModal(true, pw); else maybeShowPopups();
     } catch (er) { err.textContent = friendly(er); busy(btn, false); }
   };
