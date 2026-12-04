@@ -120,7 +120,10 @@
       margin-left: auto;
       margin-right: auto;
     }
-    .search-box { position: relative; }
+    .search-box { position: relative; display: flex; gap: 8px; align-items: stretch; }
+    .search-box .search-in { position: relative; flex: 1; min-width: 0; }
+    .search-go { flex-shrink: 0; padding: 0 16px; border: 0; border-radius: 8px; background: #fff; color: var(--green-dark); font-weight: 800; font-size: 15px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.15); font-family: inherit; }
+    .search-go:active { transform: scale(.97); }
     .search-ico {
       position: absolute;
       left: 13px; top: 50%;
@@ -437,8 +440,11 @@
 
   <div class="hd-search">
     <div class="search-box">
-      <span class="search-ico">🔍</span>
-      <input type="text" id="searchInput" placeholder="품목명 검색 (예: 자디앙, 렉라자, 로수바미브...)" autocomplete="off" />
+      <div class="search-in">
+        <span class="search-ico">🔍</span>
+        <input type="text" id="searchInput" placeholder="품목명 검색 (예: 자디앙, 렉라자, 로수바미브...)" autocomplete="off" />
+      </div>
+      <button type="button" class="search-go" id="searchGo">검색</button>
     </div>
     <div class="filter-row">
       <button class="filter-btn active" data-team="전체">전체</button>
@@ -603,6 +609,10 @@ inp.addEventListener('compositionstart', () => { composing = true; });
 inp.addEventListener('compositionend', e => { composing = false; currentQuery = e.target.value; render(); });
 inp.addEventListener('input', e => { if (!composing) { currentQuery = e.target.value; render(); } });
 inp.addEventListener('keyup', () => { currentQuery = inp.value; render(); });
+// [검색] 버튼·엔터: 입력 중인 마지막 글자까지 확정해서 검색하고 키보드 닫기
+const doSearch = () => { inp.blur(); composing = false; setTimeout(() => { currentQuery = inp.value; render(); }, 0); };
+document.getElementById('searchGo').addEventListener('click', doSearch);
+inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
 
 document.querySelectorAll('.filter-btn').forEach(btn => {
   btn.addEventListener('click', () => {
