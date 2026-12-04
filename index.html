@@ -281,7 +281,14 @@ body{min-height:100vh}
 .lightbox.draw{padding:0;gap:0}
 .lb-stage{position:relative;display:flex;align-items:center;justify-content:center;width:100vw;height:100vh;height:100dvh}
 .lb-stage img{max-width:calc(100vw - 12px);max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);width:auto;height:auto;display:block;border-radius:6px;user-select:none;-webkit-user-select:none;pointer-events:none}
-.lb-cv{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);touch-action:none;cursor:crosshair;border-radius:6px}
+.lightbox.draw{touch-action:none;overflow:hidden}
+.lb-zoom{position:relative;transform-origin:0 0;will-change:transform}
+.lb-cv{position:absolute;left:0;top:0;touch-action:none;cursor:crosshair;border-radius:6px}
+.lb-z1{position:fixed;top:calc(14px + env(safe-area-inset-top));left:14px;z-index:3;height:36px;padding:0 12px;border:0;border-radius:18px;background:rgba(20,20,20,.72);color:#fff;font-size:12.5px;font-weight:700;cursor:pointer}
+.lb-z1[hidden]{display:none}
+.lb-tip{position:fixed;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:3;padding:7px 13px;border-radius:16px;background:rgba(20,20,20,.72);color:#fff;font-size:12px;pointer-events:none;transition:opacity .5s}
+.lb-tip.out{opacity:0}
+@media(hover:hover) and (pointer:fine){.lb-tip{display:none}}
 .lightbox.draw .lb-x{z-index:3;width:40px;height:40px;background:rgba(0,0,0,.45)}
 /* 오른쪽 아래 작은 펜 하나 → 누르면 도구가 위로 펼쳐짐 */
 .lb-fab{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -293,7 +300,7 @@ body{min-height:100vh}
 .lf-o:active{background:rgba(255,255,255,.28)}
 .sw{display:block;width:24px;border-radius:99px;background:var(--c)}
 .sw-hy,.sw-hr{height:11px;border-radius:2px}.sw-hg{height:11px;border-radius:99px;width:22px;transform:rotate(-25deg)}.sw-pr{height:2px;width:26px;transform:rotate(-25deg)}
-.lb-cmt{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom));z-index:3;height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--accent);color:#fff;font-weight:800;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer}
+.lb-cmt{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer}
 .lb-cmt[hidden]{display:none}
 .img-dl.busy{opacity:.5}
 .lb-bar{display:flex;gap:8px}.lb-bar .btn:not(.primary){background:rgba(255,255,255,.14);color:#fff;border-color:transparent}
@@ -3328,7 +3335,9 @@ function openLightbox(src, orig, name) {
   const el = document.createElement('div'); el.className = 'lightbox draw';
   const sw = t => `<i class="sw sw-${t.k}" style="--c:${t.c.replace(/,\.\d+\)/, ',1)')}"></i>`;
   el.innerHTML = `<button class="lb-x" aria-label="닫기">${I('x', 22)}</button>
-    <div class="lb-stage"><img src="${esc(src)}" alt="" crossorigin="anonymous" draggable="false"><canvas class="lb-cv"></canvas></div>
+    <div class="lb-stage"><div class="lb-zoom"><img src="${esc(src)}" alt="" crossorigin="anonymous" draggable="false"><canvas class="lb-cv"></canvas></div></div>
+    <button class="lb-z1" hidden aria-label="원래 크기로">🔍 원래 크기</button>
+    <div class="lb-tip">두 손가락으로 벌리면 확대돼요</div>
     <div class="lb-fab" role="toolbar" aria-label="그리기 도구">
       <div class="lf-menu">
         ${DRAW_TOOLS.map(t => `<button class="lf-o" data-tool="${t.k}" aria-label="${t.l}" title="${t.l}">${sw(t)}</button>`).join('')}
@@ -3337,7 +3346,7 @@ function openLightbox(src, orig, name) {
       </div>
       <button class="lf-main" aria-label="펜 도구 열기" title="펜 도구">${I('pen', 20)}${sw(DRAW_TOOLS[0])}</button>
     </div>
-    ${canCmt ? `<button class="lb-cmt" hidden>💬 이 그림으로 댓글</button>` : ''}`;
+    ${canCmt ? `<button class="lb-cmt" hidden aria-label="이 그림으로 댓글 달기" title="이 그림으로 댓글 달기">${I('msg', 22)}</button>` : ''}`;
   document.body.appendChild(el);
   const img = el.querySelector('img'), cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), cmtBtn = el.querySelector('.lb-cmt');
   let tool = DRAW_TOOLS[0], strokes = [], cur = null;
@@ -3347,7 +3356,7 @@ function openLightbox(src, orig, name) {
   el.querySelector('.lb-x').onclick = close;
   el.onclick = e => { if (e.target === el) close(); };
   // 캔버스를 화면에 보이는 사진 크기에 맞춤 (선은 0~1 비율 좌표로 저장 → 크기가 바뀌어도 그대로)
-  function fit() { const r = img.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px'; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); paint(); }
+  function fit() { const w = img.offsetWidth, h = img.offsetHeight, d = Math.min(3, (window.devicePixelRatio || 1) * Math.max(1, zs)); cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * d); cv.height = Math.round(h * d); paint(); }
   function drawStroke(c, s, W, H) {
     if (!s.pts.length) return; const t = DRAW_TOOLS.find(x => x.k === s.k);
     c.save(); c.lineJoin = 'round'; c.lineCap = t.cap; c.strokeStyle = t.c; c.lineWidth = t.w * Math.min(W, H) * (t.k === 'pr' ? 1 : 1);
@@ -3357,16 +3366,54 @@ function openLightbox(src, orig, name) {
   }
   function paint() { ctx.clearRect(0, 0, cv.width, cv.height); strokes.concat(cur ? [cur] : []).forEach(s => drawStroke(ctx, s, cv.width, cv.height)); if (cmtBtn) cmtBtn.hidden = !strokes.length; }
   const pos = e => { const r = cv.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
-  cv.addEventListener('pointerdown', e => { e.preventDefault(); el.querySelector('.lb-fab').classList.remove('open'); cv.setPointerCapture(e.pointerId); cur = { k: tool.k, pts: [pos(e)] }; paint(); });
-  cv.addEventListener('pointermove', e => { if (!cur) return;
+  /* 확대: 두 손가락 벌리기(모바일) · 마우스 휠(PC) — 한 손가락은 그리기 */
+  const zoomEl = el.querySelector('.lb-zoom'), z1 = el.querySelector('.lb-z1');
+  let zs = 1, zx = 0, zy = 0, pinch = null, holdDraw = false; const ptrs = new Map();
+  const applyZ = () => { zoomEl.style.transform = `translate(${zx}px,${zy}px) scale(${zs})`; z1.hidden = zs <= 1.02; };
+  const zoomAt = (ns, px, py) => {   // 화면 좌표 (px,py) 아래 지점이 그대로 있도록 확대
+    ns = Math.min(5, Math.max(1, ns)); const r = zoomEl.getBoundingClientRect();
+    const lx = (px - r.left) / zs, ly = (py - r.top) / zs, bx = r.left - zx, by = r.top - zy;
+    zx = px - bx - lx * ns; zy = py - by - ly * ns; zs = ns;
+    if (zs <= 1.02) { zs = 1; zx = 0; zy = 0; }
+    applyZ();
+  };
+  const resetZ = () => { zs = 1; zx = 0; zy = 0; applyZ(); setTimeout(fit, 0); };
+  z1.onclick = resetZ;
+  const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const mid = () => { const [a, b] = [...ptrs.values()]; return [(a.x + b.x) / 2, (a.y + b.y) / 2]; };
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 2) {   // 두 번째 손가락 → 그리던 선 취소하고 확대 시작
+      cur = null; paint(); holdDraw = true; const [mx, my] = mid(); pinch = { d: dist(), s: zs, mx, my }; el.querySelector('.lb-tip')?.remove(); return;
+    }
+    if (ptrs.size === 1 && e.target === cv && !holdDraw) {
+      e.preventDefault(); el.querySelector('.lb-fab').classList.remove('open'); cur = { k: tool.k, pts: [pos(e)] }; paint();
+    }
+  });
+  el.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && ptrs.size >= 2) {
+      const [mx, my] = mid(); zoomAt(pinch.s * dist() / pinch.d, pinch.mx, pinch.my);
+      zx += mx - pinch.mx; zy += my - pinch.my; pinch.mx = mx; pinch.my = my; pinch.s = zs; pinch.d = dist(); applyZ(); return;
+    }
+    if (!cur) return;
     const q = pos(e), t = DRAW_TOOLS.find(x => x.k === cur.k);
     if (t.line) {   // 직선 형광펜: 더 많이 움직인 방향(가로/세로)으로 곧게
       const [x0, y0] = cur.pts[0], r = cv.getBoundingClientRect(), dx = Math.abs(q[0] - x0) * r.width, dy = Math.abs(q[1] - y0) * r.height;
       cur.pts = [cur.pts[0], dx >= dy ? [q[0], y0] : [x0, q[1]]];
     } else cur.pts.push(q);
-    paint(); });
-  const end = () => { if (!cur) return; strokes.push(cur); cur = null; paint(); };
-  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    paint();
+  });
+  const end = e => {
+    ptrs.delete(e.pointerId);
+    if (pinch && ptrs.size < 2) { pinch = null; fit(); }   // 확대 끝 → 선명하게 다시 그림
+    if (!ptrs.size) holdDraw = false;
+    if (!cur) return; strokes.push(cur); cur = null; paint();
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('wheel', e => { e.preventDefault(); zoomAt(zs * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); clearTimeout(el._zt); el._zt = setTimeout(fit, 150); }, { passive: false });
+  setTimeout(() => el.querySelector('.lb-tip')?.classList.add('out'), 2600);
   const fab = el.querySelector('.lb-fab');
   fab.querySelector('.lf-main').onclick = () => fab.classList.toggle('open');   // 펜 하나 → 펼치기 / 접기
   fab.querySelector('.lf-menu').onclick = e => {
@@ -3376,7 +3423,7 @@ function openLightbox(src, orig, name) {
     paint(); fab.classList.remove('open');   // 하나 고르면 다시 작은 펜으로
   };
   if (cmtBtn) cmtBtn.onclick = async () => {
-    busy(cmtBtn, true, ' 그림 만드는 중');
+    busy(cmtBtn, true);
     try {
       const W = img.naturalWidth, H = img.naturalHeight, sc = Math.min(1, 1600 / Math.max(W, H)), o = document.createElement('canvas');
       o.width = Math.round(W * sc); o.height = Math.round(H * sc);
@@ -4216,7 +4263,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261204.1049" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261204.1106" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -4245,7 +4292,7 @@ async function renderAuth() {
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
       <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.<br>' : '') + '비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261204.1049" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261204.1106" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 총괄자 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
