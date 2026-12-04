@@ -299,7 +299,7 @@ body{min-height:100vh}
 .lf-o{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:18px;display:grid;place-items:center;cursor:pointer}
 .lf-o:active{background:rgba(255,255,255,.28)}
 .sw{display:block;width:24px;border-radius:99px;background:var(--c)}
-.sw-hy,.sw-hr{height:11px;border-radius:2px}.sw-hg{height:11px;border-radius:99px;width:22px;transform:rotate(-25deg)}.sw-pr{height:2px;width:26px;transform:rotate(-25deg)}
+.sw-hy{height:14px;border-radius:2px}.sw-hr{height:7px;border-radius:2px}.sw-hg{height:11px;border-radius:99px;width:22px;transform:rotate(-25deg)}.sw-pr{height:2px;width:26px;transform:rotate(-25deg)}
 .lb-cmt{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer}
 .lb-cmt[hidden]{display:none}
 .img-dl.busy{opacity:.5}
@@ -450,6 +450,8 @@ body{min-height:100vh}
 .body-full{font-size:15px;line-height:1.75;color:var(--text);word-break:break-all;white-space:normal}
 .imgs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .imgs.one{grid-template-columns:1fr}
+.imgs:not(.one):not(.stack) .img-btn img{height:100%}
+.imgs.stack{grid-template-columns:1fr}.imgs.stack img{max-height:none;object-fit:contain;height:auto}
 .imgs img{width:100%;border-radius:12px;display:block;max-height:420px;object-fit:cover;cursor:zoom-in;background:var(--surface2)}
 a.att{text-decoration:none}
 .react{display:flex;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
@@ -3211,7 +3213,7 @@ async function viewPost(id) {
       <h2 class="title">${esc(p.title)}</h2>
       <div class="body-full">${linkify(p.body)}</div>
       ${p.link_url ? `<a class="link-wrap" href="${esc(safeUrl(p.link_url))}" target="_blank" rel="noopener"><img class="lw-img" data-lthumb="${esc(p.link_url)}" ${p.link_image ? `src="${esc(p.link_image)}"` : 'hidden'} alt="" referrerpolicy="no-referrer" onerror="this.hidden=true"><span class="link-card"><span class="lc-ic">${I('link', 18)}</span><span class="lc-txt"><b>${esc(p.link_title || (() => { try { return new URL(safeUrl(p.link_url)).host; } catch (e) { return '첨부 링크'; } })())}</b><small>${esc(p.link_url)}</small></span></span></a>` : ''}
-      ${imgs.length ? `<div class="imgs ${imgs.length === 1 ? 'one' : ''}">${imgs.map((i, k) => `<button class="img-btn" data-act="lightbox" data-src="${esc(i.url)}" data-orig="${esc(i.orig || i.url)}" data-name="${esc(i.name || `voy_image_${p.id}_${k + 1}.jpg`)}" title="눌러서 크게 보기 · 형광펜으로 표시하고 댓글 달기"><img src="${esc(i.url)}" alt="${esc(i.name || '첨부 이미지')}" loading="lazy"><span class="img-dl" data-act="imgdl" data-orig="${esc(i.orig || i.url)}" data-name="${esc(i.name || `voy_image_${p.id}_${k + 1}.jpg`)}" title="원본 다운로드">${I('download', 14)} 원본</span></button>`).join('')}</div>` : ''}
+      ${imgs.length ? `<div class="imgs ${imgs.length === 1 ? 'one' : ''}">${imgs.map((i, k) => `<button class="img-btn" data-act="lightbox" data-src="${esc(i.url)}" data-orig="${esc(i.orig || i.url)}" data-name="${esc(i.name || `voy_image_${p.id}_${k + 1}.jpg`)}" title="눌러서 크게 보기 · 형광펜으로 표시하고 댓글 달기"><img src="${esc(i.url)}" alt="${esc(i.name || '첨부 이미지')}" loading="lazy" onload="imgOrient(this)"><span class="img-dl" data-act="imgdl" data-orig="${esc(i.orig || i.url)}" data-name="${esc(i.name || `voy_image_${p.id}_${k + 1}.jpg`)}" title="원본 다운로드">${I('download', 14)} 원본</span></button>`).join('')}</div>` : ''}
       ${p.pdf ? `<a class="att pdf" href="${esc(p.pdf.url)}" target="_blank" rel="noopener" download="${esc(p.pdf.name)}">${I('file', 16)} ${esc(p.pdf.name)} <span class="muted">${fmtSize(p.pdf.size)}</span></a>` : ''}
       <div class="tags"><span class="tag" style="--c:${b.color}">${esc(b.name)}</span></div>
       <div class="react" id="react">${reactHTML(p)}</div>
@@ -3311,6 +3313,13 @@ function viewPrivacy() {
     </section></div>`, 'me', false);
 }
 
+/* 사진 2장 배치: 둘 다 가로로 긴 사진이면 위아래로 크게, 하나라도 세로 사진이면 좌우 나란히 */
+function imgOrient(im) {
+  const box = im.closest('.imgs'); if (!box) return;
+  im.closest('.img-btn').dataset.o = im.naturalWidth > im.naturalHeight * 1.05 ? 'l' : 'p';
+  const btns = [...box.querySelectorAll('.img-btn')];
+  if (btns.length === 2 && btns.every(b => b.dataset.o)) box.classList.toggle('stack', btns.every(b => b.dataset.o === 'l'));
+}
 /* 원본 사진 바로 저장 */
 async function downloadImage(btn, orig, name) {
   btn && btn.classList.add('busy');
@@ -3325,8 +3334,8 @@ async function downloadImage(btn, orig, name) {
 }
 /* 이미지 크게 보기 + 형광펜·펜으로 표시 → [이 그림으로 댓글 달기] */
 const DRAW_TOOLS = [   // line: 가로·세로 직선 형광펜 / free: 자유롭게
-  { k: 'hy', l: '노랑 형광펜 (가로·세로 직선)', c: 'rgba(255,214,0,.5)', w: .04, cap: 'butt', line: true },
-  { k: 'hr', l: '빨강 형광펜 (가로·세로 직선)', c: 'rgba(255,60,60,.4)', w: .04, cap: 'butt', line: true },
+  { k: 'hy', l: '노랑 형광펜 (가로·세로 직선, 굵게)', c: 'rgba(255,214,0,.5)', w: .07, cap: 'butt', line: true },
+  { k: 'hr', l: '빨강 형광펜 (가로·세로 직선)', c: 'rgba(255,60,60,.4)', w: .035, cap: 'butt', line: true },
   { k: 'hg', l: '초록 형광펜 (자유롭게)', c: 'rgba(46,204,64,.42)', w: .035, cap: 'round' },
   { k: 'pr', l: '빨간 펜 (가늘게)', c: '#e03131', w: .0045, cap: 'round' },
 ]
@@ -4263,7 +4272,7 @@ function landingHTML() {
       ${tabs.map(([id, , st, note]) => `<div class="land-pane" data-lpane="${id}" ${id === def ? '' : 'hidden'}><ol class="steps">${st.map(x => `<li><span>${x}</span></li>`).join('')}</ol><p class="hint" style="margin:6px 0 0">${note}</p></div>`).join('')}
     </div>
     <p class="hint" style="text-align:center;margin-top:10px">설치한 아이콘으로 열면 <b>로그인 화면</b>이 나와요.<br>비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.</p>
-    <p class="ver-tag" title="v261204.1106" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+    <p class="ver-tag" title="v261204.2332" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     <p style="text-align:center;margin:6px 0 0"><button type="button" class="land-admin" data-act="browser-login">관리자 로그인</button></p>
   </div></div>`;
 }
@@ -4292,7 +4301,7 @@ async function renderAuth() {
       <button class="btn primary block ${ms ? 'ms-btn' : ''}" id="asub">${ms ? `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".95"/><rect x="11" y="1" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="1" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".8"/><rect x="11" y="11" width="8" height="8" rx="1.2" fill="#fff" opacity=".65"/></svg> 회사 계정으로 로그인` : '로그인'}</button>
       <p class="hint" style="text-align:center;margin-top:8px">${ms ? '다음 화면(Microsoft)에서 <b>회사 메일 비밀번호</b>를 입력하면<br>VOY™로 돌아와 로그인됩니다.<br>한 번 로그인하면 로그아웃 전까지 유지돼요.' : (isStandalone() ? '로그인 후 <b>VOY™ 웹앱</b>에서 열립니다.<br>' : '') + '비밀번호를 잊으셨다면 영업기획팀(☎ 0886)에<br>초기화를 요청해주세요.'}</p>
       ${MS_LOGIN ? `<p style="text-align:center;margin:4px 0 0"><button type="button" class="land-admin" id="authMode">${ms ? '기존 비밀번호로 로그인' : '회사 계정(Microsoft)으로 로그인'}</button></p>` : ''}
-      <p class="ver-tag" title="v261204.1106" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
+      <p class="ver-tag" title="v261204.2332" style="margin-top:10px">ⓒ 2026 YUHAN Sales Strategic Planning Team.<br>All rights reserved.</p>
     </form>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · Supabase 연결 전 미리보기입니다.<br>admin <b>admin / admin1234</b> · ETC 회원 <b>demo</b> · OTC 회원 <b>otc1</b> · 총괄자 <b>cross</b> · <b>e_admin</b> · <b>o_admin</b> (비밀번호 모두 demo1234)</p>` : ''}
   </div></div>`;
