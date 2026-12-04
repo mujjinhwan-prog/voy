@@ -1394,7 +1394,7 @@ const API = {
   /* 관리자: 회원별·월별 좋아요 클릭 수 [{user_id, month_key, cnt}] (어떤 글인지는 포함하지 않음) */
   async adminLikeCounts() {
     if (!LOCAL) return must(await sb.rpc('admin_like_counts'));
-    const m = {}; (Local.db.likeLog || []).forEach(l => { const k = l.user_id + '|' + l.month_key; m[k] = (m[k] || 0) + 1; });
+    const m = {}, cut = recentMonths(13).slice(-1)[0]; (Local.db.likeLog || []).forEach(l => { const k = l.user_id + '|' + (l.month_key >= cut ? l.month_key : 'old'); m[k] = (m[k] || 0) + 1; });
     return Object.entries(m).map(([k, cnt]) => { const [user_id, month_key] = k.split('|'); return { user_id, month_key, cnt }; });
   },
 
@@ -2265,7 +2265,7 @@ function renderLogin(msg) {
   root.innerHTML = `<div class="login"><form class="box" id="lf"><div class="logo">${I('shield', 26)}</div><h1>관리자 콘솔</h1><p class="hint" style="margin-bottom:10px">Voice of YUHAN · 관리자 아이디로 로그인하세요</p>
     <label class="lbl">관리자 아이디</label><input id="lid" autocomplete="username" autocapitalize="off" placeholder="admin">
     <label class="lbl">비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
-    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261204.0530</p>
+    <p class="hint" style="text-align:right;opacity:.6;font-size:10.5px;margin:4px 0 0">v261205.0030</p>
     <div class="err-msg" id="lerr">${esc(msg || '')}</div><button class="btn primary block" id="lbtn">로그인</button>
     ${LOCAL ? `<p class="demo-flag" style="margin-top:14px">데모 모드 · 관리자 콘솔은 <b>admin / admin1234</b>만 들어올 수 있어요</p><p class="hint" style="text-align:center"><a href="#" id="lreset">로그인이 안 되면: 데모 데이터 초기화</a></p>` : ''}
     <p class="hint" style="text-align:center;margin-top:14px"><a href="${USER_PAGE_URL}">← 커뮤니티로 이동</a></p></form></div>`;
@@ -2521,9 +2521,9 @@ const readDetails = (m, prefix) => { const o = {}; MEMBER_FIELDS.forEach(([k]) =
   if (o.emp_no !== undefined && o.emp_no && !/^\d{8}$/.test(o.emp_no)) { toast('사번은 숫자 8자리로 입력해 주세요', 'err'); return null; }
   return o; };
 function likeMonthsHTML(uid) {
-  const rows = A.likeCounts.filter(r => r.user_id === uid).sort((a, b) => b.month_key.localeCompare(a.month_key));
-  if (!rows.length) return '<p class="hint" style="margin:0">아직 누른 좋아요가 없습니다.</p>';
-  const total = rows.reduce((n, r) => n + +r.cnt, 0);
+  const all = A.likeCounts.filter(r => r.user_id === uid), rows = all.filter(r => r.month_key !== 'old').sort((a, b) => b.month_key.localeCompare(a.month_key));
+  if (!all.length) return '<p class="hint" style="margin:0">아직 누른 좋아요가 없습니다.</p>';
+  const total = all.reduce((n, r) => n + +r.cnt, 0);
   return `<div class="like-months">${rows.slice(0, 12).map(r => `<div><small>${monthLabel(r.month_key)}</small><b>${r.cnt}</b></div>`).join('')}<div class="tot"><small>누적</small><b>${total}</b></div></div>`;
 }
 function memberModal(p) {
@@ -2540,7 +2540,12 @@ function memberModal(p) {
     </div></div>
     <div class="modal-foot" style="justify-content:space-between"><button class="btn ghost" id="mdel" style="color:var(--danger)">${I('trash', 15)} 회원 삭제</button><div style="display:flex;gap:8px"><button class="btn ghost" data-close>취소</button><button class="btn primary" id="msave">저장</button></div></div>`, {
     wide: true, onMount(m, close) {
-      API.nicknameHistory(p.id).then(h => m.querySelector('#mhist').innerHTML = h.map(x => `${esc(x.nickname)} <span style="opacity:.6">(20${x.month_key.slice(0, 2)}-${x.month_key.slice(2)})</span>`).join(' → ') || '없음').catch(() => {});
+      API.nicknameHistory(p.id).then(h => {
+        const box = m.querySelector('#mhist'), one = x => `${esc(x.nickname)} <span style="opacity:.6">(20${x.month_key.slice(0, 2)}-${x.month_key.slice(2)})</span>`;
+        const show = all => box.innerHTML = (h.length ? (all ? h : h.slice(0, 12)).map(one).join(' → ') : '없음')
+          + (!all && h.length > 12 ? ` <a href="#" id="mhall">… 이전 ${h.length - 12}개 전체 보기</a>` : '');
+        show(false); box.addEventListener('click', e => { if (e.target.id === 'mhall') { e.preventDefault(); show(true); } });
+      }).catch(() => {});
       m.querySelector('#mnr').onclick = () => m.querySelector('#mn').value = genNickname();
       const rs = m.querySelector('#mnreset');
       if (rs) rs.onclick = async e => { e.preventDefault(); try { await API.adminUpdateProfile(p.id, { nickname_month: null }); rs.replaceWith('변경 기회를 다시 부여했습니다'); A.profiles = await API.adminProfiles(); } catch (er) { toast(friendly(er), 'err'); } };
@@ -3643,7 +3648,10 @@ document.addEventListener('click', async e => {
       try { kind === 'posts' ? await API.deletePosts(ids) : await API.deleteComments(ids); A.sel.clear(); await loadAll(); renderPage(); toast('삭제되었습니다'); } catch (er) { toast(friendly(er), 'err'); }
       break;
     }
-    case 'preview': { const p = findPost(); if (p) postModal(p, false); break; }
+    case 'preview': {   // 지금 보는 방(ETC/OTC)에 없는 글·지난달 글도 서버에서 바로 불러와 보여줌
+      const p = findPost(); if (p) { postModal(p, false); break; }
+      try { const q = await API.getPost(+id); postModal(q, false); } catch (er) { toast('삭제되었거나 볼 수 없는 글입니다 (#' + id + ')', 'err'); }
+      break; }
     case 'edit-post': { const p = findPost(); if (p) postModal(p, true); break; }
     case 'pin': {
       const p = findPost(); if (!p) break;
